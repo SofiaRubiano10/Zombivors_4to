@@ -1,0 +1,3 @@
+Decoración de la oficina (decoracion/*.glb) y texturas (texturas/*.png):
+hechas para Zombivors con herramientas/decoracion_blender.py y herramientas/texturas.py.
+Se pueden rehacer corriendo esos scripts.

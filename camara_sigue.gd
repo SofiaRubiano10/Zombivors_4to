@@ -22,11 +22,17 @@ var sacudida: float = 0.0
 @export var cierre_amenaza: float = 0.18 # Parte del size que se cierra con amenaza 1
 @export var temblor_amenaza: float = 0.05 # Metros de temblor continuo con amenaza 1
 var size_base: float = 0.0
+var size_suave: float = 0.0
 var amenaza: float = 0.0
+# Clase 9: el palpito. Con cada latido del Pulso la imagen se acerca un poco y vuelve,
+# como si la cámara también tuviera pulso. Más fuerte cuanto más cerca está el enemigo.
+@export var fuerza_latido: float = 0.05 # Parte del size que se cierra en cada golpe con amenaza 1
+@export var empujon_latido: float = 0.06 # Metros que salta la imagen hacia arriba en cada golpe
 
 func _ready() -> void:
 	top_level = true
 	size_base = size
+	size_suave = size
 	if objetivo:
 		# Se orienta UNA vez en _ready(), mirando al objetivo desde la distancia inicial
 		look_at_from_position(objetivo.global_position + distancia, objetivo.global_position)
@@ -47,12 +53,26 @@ func _physics_process(delta: float) -> void:
 	var destino: Vector3 = foco_de(objetivo.global_position) + distancia
 	global_position = global_position.lerp(destino, suavizado * delta)
 	leer_amenaza()
-	size = lerpf(size, size_base * (1.0 - cierre_amenaza * amenaza), 1.0 - exp(-3.0 * delta))
+	size_suave = lerpf(size_suave, size_base * (1.0 - cierre_amenaza * amenaza), 1.0 - exp(-3.0 * delta))
+	size = size_suave
 	temblar(delta)
+	latir()
 
 func leer_amenaza() -> void:
+	# Clase 9: la amenaza es la de cualquiera que te persiga (Pulso), no solo el cazador.
+	if get_tree().get_first_node_in_group("pulso") != null:
+		amenaza = Pulso.amenaza
+		return
 	var cazador: Node = get_tree().get_first_node_in_group("cazador")
 	amenaza = cazador.amenaza if cazador != null and "amenaza" in cazador else 0.0
+
+# El golpe del latido encima del cierre: el size baja de golpe y vuelve solo.
+func latir() -> void:
+	var g: float = Pulso.golpe * amenaza
+	if g <= 0.001:
+		return
+	size *= 1.0 - fuerza_latido * g
+	v_offset += empujon_latido * g
 
 # Cada cuadro un desplazamiento al azar que se achica hasta cero en dura_sacudida.
 # Con el cazador encima (amenaza > 0.6) queda un temblor pequeño y continuo.

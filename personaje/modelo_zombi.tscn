@@ -1,6 +1,8 @@
 [gd_scene format=3]
 
-[ext_resource type="PackedScene" uid="uid://d08ht8ykw0qrg" path="res://personaje/character-zombie.glb" id="1_zombi"]
+[ext_resource type="PackedScene" path="res://personaje/zombi.glb" id="1_modelo"]
+[ext_resource type="Script" path="res://personaje/modelo_animado.gd" id="2_animado"]
 
-[node name="Modelo" instance=ExtResource("1_zombi")]
-transform = Transform3D(-2.6, 0, -2.2730303e-07, 0, 2.6, 0, 2.2730303e-07, 0, -2.6, 0, 0, 0)
+[node name="Modelo" instance=ExtResource("1_modelo")]
+transform = Transform3D(-0.58, 0, 0, 0, 0.58, 0, 0, 0, -0.58, 0, 0, 0)
+script = ExtResource("2_animado")

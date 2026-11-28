@@ -13,7 +13,7 @@ extends Node
 # Con la vida llena no hay gris; al llegar a 0 queda en este máximo.
 @export var desaturacion_max = 1.0
 
-# Un material por textura del modelo (el de Kenney usa una sola).
+# Un material de efecto por material del modelo.
 var materiales = {}
 var flash = 0.0
 var desaturar = 0.0
@@ -31,17 +31,23 @@ func _ready():
 		salud.cambio.connect(_al_cambiar)
 		_al_cambiar(salud.vida)
 
-# Cambia el material de cada superficie por el del efecto, con la misma textura.
+# Cambia el material de cada superficie por el del efecto, con el mismo color,
+# textura y brillo. Un material de efecto por cada material original.
 func cambiar_material(malla):
 	for i in malla.mesh.get_surface_count():
 		var original = malla.get_active_material(i)
-		var textura = original.albedo_texture if original is StandardMaterial3D else null
-		if not materiales.has(textura):
+		if not materiales.has(original):
 			var m = ShaderMaterial.new()
 			m.shader = preload("res://efecto_zombi.gdshader")
-			m.set_shader_parameter("textura", textura)
-			materiales[textura] = m
-		malla.set_surface_override_material(i, materiales[textura])
+			if original is BaseMaterial3D:
+				m.set_shader_parameter("color", original.albedo_color)
+				m.set_shader_parameter("textura", original.albedo_texture)
+				m.set_shader_parameter("usa_textura", original.albedo_texture != null)
+				m.set_shader_parameter("rugosidad", original.roughness)
+				if original.emission_enabled:
+					m.set_shader_parameter("emision", original.emission * original.emission_energy_multiplier)
+			materiales[original] = m
+		malla.set_surface_override_material(i, materiales[original])
 
 func _al_golpe(_danio):
 	flash = 1.0

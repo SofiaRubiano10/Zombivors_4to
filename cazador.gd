@@ -86,11 +86,14 @@ func sentir(delta):
 	amenaza = lerpf(amenaza, objetivo, 1.0 - exp(-k * delta))
 	if amenaza < 0.02:
 		amenaza = 0.0
+	# Clase 9: el corazón ya no suena aquí: lo toca el Pulso (pulso.gd) para todos los
+	# que te persiguen. Si no hay Pulso en la escena (las de prueba), suena aquí.
 	desde_latido += delta
 	if amenaza > 0.05 and desde_latido >= 60.0 / lerpf(60.0, 140.0, amenaza):
 		desde_latido = 0.0
-		corazon.volume_db = lerpf(-10.0, 2.0, amenaza)
-		corazon.play()
+		if get_tree().get_first_node_in_group("pulso") == null:
+			corazon.volume_db = lerpf(-10.0, 2.0, amenaza)
+			corazon.play()
 
 func entrada_lejana():
 	var mejor = entradas[0]
