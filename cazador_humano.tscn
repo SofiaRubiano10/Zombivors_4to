@@ -1,7 +1,7 @@
 [gd_scene format=3 uid="uid://baa1a68g2g2m6"]
 
 [ext_resource type="Script" uid="uid://cn4eiolaanhg2" path="res://cazador_humano.gd" id="1_cazador"]
-[ext_resource type="PackedScene" path="res://personaje/modelo_guardia.tscn" id="2_ip256"]
+[ext_resource type="PackedScene" path="res://personaje/modelo_cazador.tscn" id="2_ip256"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_cazador"]
 radius = 0.35

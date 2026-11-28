@@ -1,7 +1,7 @@
 [gd_scene format=3 uid="uid://cxrydsrs7ug6"]
 
 [ext_resource type="Script" uid="uid://7knorcuqogsc" path="res://humano.gd" id="1_humano"]
-[ext_resource type="PackedScene" path="res://personaje/modelo_guardia.tscn" id="2_s1053"]
+[ext_resource type="PackedScene" path="res://personaje/modelo_oficinista.tscn" id="2_s1053"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_humano"]
 radius = 0.35

@@ -14,10 +14,17 @@ extends Node
 # Con sigilo (esperar patrullas, rodear) son unas 3 a 5 veces más. El cierre deja ese
 # margen y baja en cada piso; la run completa queda en 7.5 min como máximo (el plan
 # pide 6 a 8). Tras el cierre queda 1 min hasta que el piso se pierde por tiempo.
+# Clase 9: la run son 5 pisos y cada uno es un mapa distinto (pisos/piso_N.tscn), cada
+# vez más grande: el 1 es una oficina chica y el 5 un piso entero. Los puntos de
+# comida, salida, trampas, rutas y entradas del cazador vienen del piso (Marker3D);
+# las listas de abajo quedan para las escenas de prueba que no tienen Edificio.
+# Con mapas más grandes hay más tiempo, más comida y más humanos.
 const ZONAS = [
-	{"nombre": "Piso 1", "humanos": 1, "tiradores": 0, "trampas": 0, "tarde": 180.0, "reinicio": 240.0},
-	{"nombre": "Piso 2", "humanos": 2, "tiradores": 1, "trampas": 2, "tarde": 150.0, "reinicio": 210.0},
-	{"nombre": "Piso 3", "humanos": 3, "tiradores": 1, "trampas": 3, "tarde": 120.0, "reinicio": 180.0},
+	{"nombre": "Piso 1", "humanos": 1, "tiradores": 0, "trampas": 0, "comida": 4, "tarde": 120.0, "reinicio": 180.0},
+	{"nombre": "Piso 2", "humanos": 2, "tiradores": 1, "trampas": 2, "comida": 5, "tarde": 150.0, "reinicio": 210.0},
+	{"nombre": "Piso 3", "humanos": 3, "tiradores": 1, "trampas": 3, "comida": 5, "tarde": 180.0, "reinicio": 240.0},
+	{"nombre": "Piso 4", "humanos": 4, "tiradores": 2, "trampas": 5, "comida": 6, "tarde": 210.0, "reinicio": 270.0},
+	{"nombre": "Piso 5", "humanos": 6, "tiradores": 3, "trampas": 7, "comida": 7, "tarde": 240.0, "reinicio": 300.0},
 ]
 
 # Puntos válidos (x, z). Ninguno está en la Recepción, donde empieza el zombi.
@@ -56,14 +63,34 @@ const RUTAS_TIRADOR = [
 @export var comida: NodePath = ^"../Cajas"
 @export var salida: NodePath = ^"../Salida"
 @export var jugador: NodePath = ^"../Personaje"
+@export var edificio: NodePath = ^"../Edificio"
+@export var cazador: NodePath = ^"../Cazador"
+# La comida que se reparte: el cerebro va siempre (al punto más lejano) y el resto
+# se alterna entre carne y carroña.
+@export var escena_cerebro: PackedScene = preload("res://alimento_cerebro.tscn")
+@export var escena_carne: PackedScene = preload("res://alimento_carne.tscn")
+@export var escena_carrona: PackedScene = preload("res://alimento_carrona.tscn")
 # Apagado deja todo donde está en la escena (para probar algo fijo).
 @export var variar = true
 
 static func datos(numero):
 	return ZONAS[clampi(numero, 1, ZONAS.size()) - 1]
 
+var piso = null
+
 func _ready():
 	var z = datos(Partida.zona)
+	var e = get_node_or_null(edificio)
+	piso = e.piso if e != null and "piso" in e else null
+	if piso != null:
+		crear_comida(z.get("comida", 5))
+		var c = get_node_or_null(cazador)
+		if c != null:
+			var entradas: Array[Vector3] = []
+			for q in piso.puntos("Entradas"):
+				entradas.append(Vector3(q.x, 0, q.y))
+			if entradas.size() > 0:
+				c.entradas = entradas
 	var p = get_node(partida)
 	p.zonas_total = ZONAS.size()
 	p.tiempo_tarde = z.tarde
@@ -81,7 +108,7 @@ func _ready():
 func sortear():
 	var inicio = get_node(jugador).global_position
 	# Comida: puntos distintos al azar; el cerebro al más lejano del zombi.
-	var puntos = PUNTOS_COMIDA.duplicate()
+	var puntos = puntos_de("Comida", PUNTOS_COMIDA)
 	puntos.shuffle()
 	var cajas = get_node(comida).get_children()
 	var elegidos = puntos.slice(0, cajas.size())
@@ -90,16 +117,36 @@ func sortear():
 	for caja in cajas:
 		var p = elegidos[0] if caja.name == "Cerebro" else resto.pop_back()
 		caja.global_position = Vector3(p.x, caja.global_position.y, p.y)
-	var s = PUNTOS_SALIDA.pick_random()
+	var s = puntos_de("Salida", PUNTOS_SALIDA).pick_random()
 	get_node(salida).global_position = Vector3(s.x, 0, s.y)
-	var lugares = PUNTOS_TRAMPA.duplicate()
+	var lugares = puntos_de("Trampas", PUNTOS_TRAMPA)
 	lugares.shuffle()
-	for i in trampas.size():
+	for i in mini(trampas.size(), lugares.size()):
 		var t = lugares[i]
 		get_node(trampas[i]).global_position = Vector3(t.x, 0, t.y)
-	repartir_rutas(humanos, RUTAS)
-	repartir_rutas(tiradores, RUTAS_TIRADOR)
+	repartir_rutas(humanos, piso.rutas("Humanos") if piso != null else RUTAS)
+	repartir_rutas(tiradores, piso.rutas("Tiradores") if piso != null else RUTAS_TIRADOR)
 	print("variación: salida en ", s, ", cerebro en ", elegidos[0])
+
+# Los puntos del piso si los hay; si no, los de la lista fija.
+func puntos_de(grupo, fija):
+	var l = piso.puntos(grupo) if piso != null else []
+	if l.is_empty():
+		l = fija.duplicate()
+	return l
+
+# La comida del piso se crea aquí (antes de que el HUD y la Partida la cuenten).
+func crear_comida(cuantos):
+	var cajas = get_node(comida)
+	for vieja in cajas.get_children():
+		vieja.remove_from_group("alimentos")
+		vieja.free()
+	for i in cuantos:
+		var escena = escena_cerebro if i == 0 else (escena_carne if i % 2 == 1 else escena_carrona)
+		var a = escena.instantiate()
+		a.name = "Cerebro" if i == 0 else ("Carne" if i % 2 == 1 else "Carrona") + str(i)
+		a.rotation.y = randf() * TAU
+		cajas.add_child(a)
 
 func repartir_rutas(lista, rutas):
 	var mezcla = rutas.duplicate()

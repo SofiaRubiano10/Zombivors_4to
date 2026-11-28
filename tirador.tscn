@@ -7,15 +7,6 @@
 radius = 0.35
 height = 1.75
 
-[sub_resource type="StandardMaterial3D" id="Material_arma"]
-albedo_color = Color(0.12, 0.12, 0.13, 1)
-metallic = 0.5
-roughness = 0.5
-
-[sub_resource type="BoxMesh" id="Malla_arma"]
-material = SubResource("Material_arma")
-size = Vector3(0.08, 0.1, 0.6)
-
 [node name="Tirador" type="CharacterBody3D"]
 collision_layer = 4
 collision_mask = 7
@@ -24,10 +15,6 @@ rango_vision = 8.0
 ruta = Array[Vector3]([Vector3(0, 0, 0), Vector3(0, 0, -3)])
 
 [node name="Modelo" parent="." instance=ExtResource("2_modelo")]
-
-[node name="Arma" type="MeshInstance3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.3, 1.0, -0.45)
-mesh = SubResource("Malla_arma")
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.875, 0)

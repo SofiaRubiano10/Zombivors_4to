@@ -364,10 +364,9 @@ func animar_vida(delta):
 	panel_vida.modulate = panel_vida.modulate.lerp(base, 1.0 - exp(-8.0 * delta))
 	valor_vida.modulate = Color.WHITE.lerp(COLOR_ROJO, pulso)
 	var rojo = peligro * (0.35 + 0.35 * pulso)
-	# El cazador: un golpe de rojo con cada latido que se apaga enseguida.
-	var cazador = get_tree().get_first_node_in_group("cazador")
-	if cazador != null and "amenaza" in cazador and cazador.amenaza > 0.0:
-		rojo = maxf(rojo, cazador.amenaza * (0.25 + 0.45 * exp(-7.0 * cazador.desde_latido)))
+	# Clase 9: cualquiera que te persiga (Pulso): un golpe de rojo con cada latido.
+	if Pulso.amenaza > 0.0:
+		rojo = maxf(rojo, Pulso.amenaza * (0.25 + 0.45 * Pulso.golpe))
 	vineta.modulate.a = lerpf(vineta.modulate.a, rojo, 1.0 - exp(-14.0 * delta))
 
 # Verde sano -> ámbar a media vida -> rojo con poca.

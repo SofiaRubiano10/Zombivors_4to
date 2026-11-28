@@ -279,9 +279,16 @@ func frenar():
 	velocity.z = 0.0
 	reproducir("idle")
 
+# Los golpes y disparos se dejan terminar: frenar() se llama cada cuadro y si no,
+# "idle" los cortaría en el primer cuadro. Entre animaciones hay una mezcla corta.
+const DE_UNA_VEZ = ["attack-melee-right", "interact-right", "hit"]
+
 func reproducir(animacion):
-	if anim != null:
-		anim.play(animacion)
+	if anim == null or not anim.has_animation(animacion):
+		return
+	if anim.current_animation in DE_UNA_VEZ and anim.is_playing() and not animacion in DE_UNA_VEZ:
+		return
+	anim.play(animacion, 0.15)
 
 # Distancia en el suelo: si el otro salta, no "se aleja".
 func distancia_a(p):

@@ -1,0 +1,13 @@
+Scripts para rehacer los recursos del juego (Godot no mira esta carpeta: .gdignore).
+
+- personajes_blender.py: zombi, oficinista, guardia y cazador -> personaje/*.glb
+    blender -b -P herramientas/personajes_blender.py -- <carpeta Blends del pack de Quaternius> personaje
+- decoracion_blender.py: muebles y objetos nuevos -> decoracion/*.glb
+    blender -b -P herramientas/decoracion_blender.py -- decoracion
+- texturas.py: suelos, muro y manchas -> texturas/*.png   (python3 con numpy y Pillow)
+    python3 herramientas/texturas.py texturas
+- generar_pisos.py: arma pisos/piso_1.tscn ... piso_5.tscn   (python3)
+    python3 herramientas/generar_pisos.py
+  OJO: vuelve a crear los 5 pisos desde cero. Si ya editaron un piso a mano en
+  Godot, esos cambios se pierden. Mejor editar los pisos directamente en Godot.
+- mapa_original.tscn.txt: el main.tscn de antes de los pisos (el piso 3 sale de aquí).

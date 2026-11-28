@@ -173,9 +173,14 @@ func frenar(animacion):
 	velocity.z = 0.0
 	reproducir(animacion)
 
+const DE_UNA_VEZ = ["attack-melee-right", "interact-right", "hit"]
+
 func reproducir(animacion):
-	if anim != null:
-		anim.play(animacion)
+	if anim == null or not anim.has_animation(animacion):
+		return
+	if anim.current_animation in DE_UNA_VEZ and anim.is_playing() and not animacion in DE_UNA_VEZ:
+		return
+	anim.play(animacion, 0.15)
 
 func distancia():
 	return distancia_a(jugador.global_position)

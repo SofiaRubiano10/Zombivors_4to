@@ -12,19 +12,24 @@ extends Node3D
 @export var escala = 2.0
 # Sólido: choca con el zombi y el humano, y si es alto (más de 0.9 m) tapa la vista.
 @export var solido = true
+# Repintar: cambia los colores del modelo por los de la paleta (los de Kenney).
+# La decoración hecha en Blender (decoracion/) ya trae sus colores: va en false.
+@export var repintar = true
+# Desvanecer: lo que va colgado en un muro se desvanece cerca de la cámara igual
+# que el muro (si no, quedaría flotando cuando el muro se vuelve transparente).
+@export var desvanecer = false
 
-# Paleta: los muebles son "estructura", así que van en grises cerca del gris
-# decadente #2B2D31 (el suelo), un poco más claros para que se distingan.
-# Nada de verde, rojo ni amarillo: esos colores son del zombi, del peligro y de
-# la comida. Las plantas quedan grises: están muertas.
+# Paleta (Clase 9): antes todo era gris y la oficina se veía vacía. Ahora la madera
+# es madera, las telas tienen un color apagado y las plantas están medio secas.
+# Sigue sin haber rojo ni amarillo fuertes: esos son del peligro y de la comida.
 const COLORES = {
-	"wood": Color("#5A5D63"),
-	"woodDark": Color("#45484E"),
-	"metal": Color("#6E7278"),
-	"metalMedium": Color("#55595F"),
-	"metalDark": Color("#3A3C41"),
-	"carpet": Color("#3F4249"),
-	"plant": Color("#34383A"),
+	"wood": Color("#6B5442"),
+	"woodDark": Color("#4A3A2E"),
+	"metal": Color("#7A7F86"),
+	"metalMedium": Color("#5C6168"),
+	"metalDark": Color("#3A3D43"),
+	"carpet": Color("#3E5A5E"),
+	"plant": Color("#56603A"),
 }
 const GRIS_POR_DEFECTO = Color("#4A4D54")
 
@@ -39,7 +44,10 @@ func _ready():
 	pieza.scale = Vector3.ONE * escala
 	var mallas = pieza.find_children("*", "MeshInstance3D", true, false)
 	for m in mallas:
-		pintar(m)
+		if repintar:
+			pintar(m)
+		if desvanecer:
+			desvanecer_cerca(m)
 	# Centrar en x y z (los modelos traen el origen en una esquina) y dejarlo en el suelo.
 	var caja = caja_local(mallas)
 	var centro = caja.get_center()
@@ -52,6 +60,17 @@ func pintar(malla):
 		var original = malla.mesh.surface_get_material(i)
 		var nombre = original.resource_name if original else ""
 		malla.set_surface_override_material(i, material_para(nombre))
+
+# Copia cada material con el mismo desvanecido que los muros (de 9.5 a 11 m).
+func desvanecer_cerca(malla):
+	for i in malla.mesh.get_surface_count():
+		var original = malla.get_active_material(i)
+		if original is BaseMaterial3D:
+			var m = original.duplicate()
+			m.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER
+			m.distance_fade_min_distance = 9.5
+			m.distance_fade_max_distance = 11.0
+			malla.set_surface_override_material(i, m)
 
 static func material_para(nombre):
 	if not materiales.has(nombre):

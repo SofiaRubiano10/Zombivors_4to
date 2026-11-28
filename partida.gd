@@ -15,7 +15,7 @@ extends Node
 #  - desde tiempo_tarde: la salida se cierra. Con la meta cumplida, tocarla es llegar
 #    tarde y se pierde. Sin la meta, no pasa nada (como siempre).
 #  - en tiempo_reinicio (8 min): se pierde por tiempo, el mundo queda quieto 4 s y reinicia.
-# Clase 5: la run tiene 3 zonas (zona.gd las configura). Ganar una zona recarga la
+# Clase 5: la run tiene varias zonas (zona.gd las configura; desde la clase 9 son 5 pisos). Ganar una zona recarga la
 # escena en la siguiente con la misma vida (static); ganar la última es la victoria
 # final. Perder en cualquier zona termina la run: se vuelve a la zona 1.
 # Clase 5: entre zonas se elige una mutación (pantalla_mutaciones.tscn).
