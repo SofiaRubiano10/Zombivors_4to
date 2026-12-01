@@ -3,7 +3,7 @@ extends CanvasLayer
 # Clase 5 - Tarea B (María Sofía): menú de pausa.
 # Escape (la acción ui_cancel) congela el juego y muestra Continuar / Reiniciar.
 # Solo mientras se juega: si la partida ya terminó, la pausa es de la Partida.
-# Reiniciar empieza una run nueva desde el Piso 1.
+# Reiniciar empieza una run nueva desde el Piso 1. Menú principal vuelve al menú de inicio.
 # Clase 7: va en una tarjeta con el tema flat (PielFlat.tarjeta) que entra con un
 # salto al abrir y, si se usa el Flat Design UI Pack, da el crédito a su autor.
 
@@ -40,6 +40,7 @@ func armar():
 	columna.add_child(titulo)
 	continuar = boton(columna, "Continuar", cerrar)
 	boton(columna, "Reiniciar run", reiniciar)
+	boton(columna, "Menú principal", ir_al_menu)
 	if PielFlat.en_uso:
 		var credito = Label.new()
 		credito.text = "Interfaz: SunGraphica"
@@ -78,6 +79,13 @@ func abrir():
 func cerrar():
 	visible = false
 	get_tree().paused = false
+
+# Abandona la run y vuelve al menú de inicio.
+func ir_al_menu():
+	visible = false
+	get_tree().paused = false
+	Partida.nueva_run()
+	get_tree().change_scene_to_file("res://menu_inicio.tscn")
 
 func reiniciar():
 	visible = false
