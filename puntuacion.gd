@@ -22,7 +22,7 @@ static var devorados = 0
 static var record = -1
 # Lo que se gastó en la tienda durante esta run.
 static var gastado = 0
-const MULTIPLICADOR = [1.0, 1.5, 2.0]
+const MULTIPLICADOR = [1.0, 1.5, 2.0, 2.5, 3.0]
 
 # Lo ganado en este piso; se suma al total al terminarlo.
 var puntos_zona = 0
