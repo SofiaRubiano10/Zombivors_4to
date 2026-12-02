@@ -11,6 +11,13 @@ extends CanvasLayer
 # compacto, escala) y se esconde con los menús.
 # Clase 8: si el cazador te persigue, el borde rojo late con su corazón.
 #
+# Clase 9 (HUD menos cargado): la información se junta en dos barras.
+#   arriba al centro -> una sola barra: TU CUERPO (vida y pudrición) | el objetivo
+#                       (piso, comida › salida › reloj y qué hacer) | los puntos.
+#   abajo a la derecha -> otra barra: SIGILO (si te ven y cuánto ruido haces) |
+#                       embestida. Las mutaciones quedan abajo a la izquierda.
+#   Los controles ya no se muestran aquí: están en el menú (CONTROLES) y los textos
+#   usan las teclas que eligió el jugador (autoload Controles).
 # Rediseño (HUD orgánico): cada cosa se muestra donde se entiende mejor.
 #  Esquinas, lo que dura toda la partida:
 #   arriba izquierda -> TU CUERPO: barra de carne cosida (vida) y la pudrición,
@@ -54,8 +61,6 @@ const OJO_CERRADO = preload("res://ui/iconos/ojo_cerrado.png")
 @export var alfa_calma = 0.55
 # Por debajo de este ancho (en píxeles del HUD) se usa el modo compacto.
 @export var ancho_compacto = 980.0
-# Segundos que se ven los controles al empezar la run.
-@export var segundos_controles = 8.0
 const MARGEN = 16.0
 
 @onready var raiz = $Raiz
@@ -88,7 +93,8 @@ const MARGEN = 16.0
 @onready var barras_ruido = %BarrasRuido
 @onready var texto_ruido = %TextoRuido
 @onready var mutaciones = %Mutaciones
-@onready var controles = %Controles
+@onready var barra_superior = %BarraSuperior
+@onready var barra_inferior = %BarraInferior
 @onready var aviso = %Aviso
 @onready var texto_aviso = %TextoAviso
 @onready var aviso_e = %AvisoE
@@ -299,12 +305,10 @@ func _process(delta):
 	actualizar_embestida()
 	actualizar_sigilo()
 	actualizar_mutaciones()
-	colocar_sigilo()
 	actualizar_aviso_e(delta)
 	actualizar_marcas()
 	actualizar_salida()
 	actualizar_flecha()
-	actualizar_controles()
 
 func jugando():
 	return partida == null or partida.estado == partida.Estado.JUGANDO
@@ -340,6 +344,8 @@ func mostrar(vida):
 func _al_recibir_golpe(_danio):
 	# El golpe llega antes que el cambio de vida: así se sabe si fue un humano.
 	golpe_reciente = true
+	if sacudida <= 0.0:
+		pos_vida = panel_vida.position
 	sacudida = 0.3
 	destellar(panel_vida, Color(1.8, 0.55, 0.55))
 	saltar(icono_vida, 1.4)
@@ -353,9 +359,13 @@ func animar_vida(delta):
 	barra_vida.valor = fraccion
 	barra_vida.color_lleno = color_vida(fraccion)
 	# Temblor del recuadro tras un golpe.
-	sacudida = maxf(sacudida - delta, 0.0)
-	var fuerza = 7.0 * sacudida / 0.3
-	panel_vida.position = pos_vida + Vector2(randf_range(-fuerza, fuerza), randf_range(-fuerza, fuerza))
+	# Va dentro de la barra de arriba: al terminar, la barra lo vuelve a su sitio.
+	if sacudida > 0.0:
+		sacudida = maxf(sacudida - delta, 0.0)
+		var fuerza = 7.0 * sacudida / 0.3
+		panel_vida.position = pos_vida + Vector2(randf_range(-fuerza, fuerza), randf_range(-fuerza, fuerza))
+		if sacudida <= 0.0:
+			panel_vida.position = pos_vida
 	# Con poca vida late (más rápido cuanto menos queda) y el borde rojo aparece.
 	var peligro = clampf(1.0 - fraccion / umbral_poca_vida, 0.0, 1.0) if vida_actual > 0 else 0.0
 	latido += delta * lerpf(4.0, 9.0, peligro)
@@ -522,7 +532,8 @@ func actualizar_puntos():
 	if puntos_mostrados < 0.0:
 		puntos_mostrados = objetivo
 	elif objetivo > puntos_objetivo:
-		var donde = panel_puntos.position + Vector2(panel_puntos.size.x - 30.0, panel_puntos.size.y + 14.0)
+		var r = en_raiz(panel_puntos)
+		var donde = r.position + Vector2(r.size.x - 30.0, r.size.y + 14.0)
 		flotar("+" + str(objetivo - puntos_objetivo), COLOR_COMIDA, donde)
 		saltar(texto_puntos, 1.3)
 		despertar(panel_puntos)
@@ -697,10 +708,10 @@ func actualizar_aviso_e(delta):
 	if progreso > 0.0:
 		accion_e.text = "devorando…" if es_humano else "comiendo…"
 	elif es_humano:
-		accion_e.text = "mantén E · por la espalda"
+		accion_e.text = "mantén %s · por la espalda" % Controles.nombre("interactuar")
 	else:
 		var tiempo = obj.tiempo_comer if "tiempo_comer" in obj else interactuar.tiempo_necesario
-		accion_e.text = "mantén E · %s s" % String.num(tiempo, 1)
+		accion_e.text = "mantén %s · %s s" % [Controles.nombre("interactuar"), String.num(tiempo, 1)]
 	var alto = 2.6 if es_humano else 1.1
 	var donde = a_pantalla(obj.global_position + Vector3(0, alto, 0))
 	if donde != null:
@@ -802,14 +813,6 @@ func actualizar_flecha():
 	flecha.position = centro + hacia.normalized() * 70.0
 	flecha.rotation = hacia.angle()
 
-# Al empezar la run se recuerdan los controles unos segundos.
-func actualizar_controles():
-	var dura = 0.0
-	if Partida.zona == 1:
-		dura = segundos_controles if Partida.intentos <= 1 else 3.0
-	controles.modulate.a = clampf(dura - t, 0.0, 1.0)
-	controles.visible = controles.modulate.a > 0.01
-
 # ---------------------------------------------------------------- mutaciones y orden
 
 # Una ficha por mutación elegida (la run entera).
@@ -836,34 +839,34 @@ func actualizar_mutaciones():
 func nombre_corto(nombre):
 	return nombre.split(" ")[0]
 
-# El sigilo va abajo a la izquierda, encima de las mutaciones si hay.
-func colocar_sigilo():
-	var abajo = raiz.size.y - MARGEN
-	if mutaciones.get_child_count() > 0:
-		abajo -= mutaciones.size.y + 8.0
-	panel_sigilo.position = Vector2(MARGEN, abajo - panel_sigilo.size.y)
+# Un recuadro de dentro de una barra, medido en coordenadas del HUD.
+func en_raiz(control):
+	var inversa = raiz.get_global_transform().affine_inverse()
+	return Rect2(inversa * control.global_position, control.size)
 
 func despertar(panel):
 	calma[panel] = 0.0
 
-# Lo secundario se atenúa en calma; lo que tapa al zombi se vuelve transparente.
+# Lo secundario se atenúa en calma (puntos, embestida, sigilo, mutaciones); una
+# barra que tapa al zombi se vuelve transparente entera.
 func apartar(delta):
 	var zombi = posicion_zombi()
-	var paneles = [panel_vida, panel_objetivo, panel_puntos, panel_embestida, mutaciones, panel_sigilo]
-	for panel in paneles:
+	var mezcla = 1.0 - exp(-6.0 * delta)
+	for panel in [panel_puntos, panel_embestida, panel_sigilo, mutaciones]:
 		var alfa = 1.0
 		if calma.has(panel):
 			calma[panel] += delta
 			if calma[panel] > espera_calma:
 				alfa = alfa_calma
-		if zombi != null and panel.visible and panel.get_rect().grow(24.0).has_point(zombi):
+		if panel == mutaciones and tapa_al_zombi(mutaciones, zombi):
 			alfa = minf(alfa, 0.3)
-		var objetivo = Color(1, 1, 1, alfa)
-		if panel == panel_vida:
-			# La vida lleva su propio color (latido); aquí solo se toca su alfa.
-			panel.modulate.a = lerpf(panel.modulate.a, alfa, 1.0 - exp(-6.0 * delta))
-		else:
-			panel.modulate = panel.modulate.lerp(objetivo, 1.0 - exp(-6.0 * delta))
+		panel.modulate = panel.modulate.lerp(Color(1, 1, 1, alfa), mezcla)
+	for barra in [barra_superior, barra_inferior]:
+		var alfa = 0.3 if tapa_al_zombi(barra, zombi) else 1.0
+		barra.modulate.a = lerpf(barra.modulate.a, alfa, mezcla)
+
+func tapa_al_zombi(control, zombi):
+	return zombi != null and control.visible and control.get_rect().grow(24.0).has_point(zombi)
 
 # Dónde está el zombi en la pantalla, en coordenadas del HUD (con su escala).
 func posicion_zombi():
@@ -884,7 +887,8 @@ func esconder_en_menus(delta):
 		hay_menu = true
 	raiz.modulate.a = move_toward(raiz.modulate.a, 0.0 if hay_menu else 1.0, delta / 0.2)
 
-# Escala, modo compacto y que el centro no choque con las esquinas.
+# Escala y modo compacto. Las dos barras van ancladas (arriba al centro y abajo a la
+# derecha); aquí solo se ajusta lo que cambia con el ancho.
 func acomodar():
 	var pantalla = get_viewport().get_visible_rect().size
 	raiz.scale = Vector2.ONE * escala
@@ -894,26 +898,23 @@ func acomodar():
 	var ancho = pantalla.x / escala
 	var antes = compacto
 	compacto = ancho < ancho_compacto
-	barra_vida.custom_minimum_size.x = 150.0 if compacto else 210.0
+	barra_vida.custom_minimum_size.x = 130.0 if compacto else 170.0
 	texto_record.visible = not compacto
 	%TituloEmbestida.visible = not compacto
-	%TextoTecla.text = "ESP" if compacto else "ESPACIO"
+	poner_teclas()
 	if antes != compacto:
 		mutaciones_dibujadas = -1
-	for panel in [panel_vida, panel_puntos, panel_embestida]:
-		panel.reset_size()
-	panel_puntos.position.x = ancho - MARGEN - panel_puntos.size.x
-	panel_embestida.position = Vector2(ancho, pantalla.y / escala) - panel_embestida.size - Vector2(MARGEN, MARGEN)
-	pos_vida = Vector2(MARGEN, MARGEN)
-	if partida != null:
-		colocar_centro.call_deferred()
+	for barra in [barra_superior, barra_inferior]:
+		barra.reset_size()
+	colocar_centro.call_deferred()
 
-# El recuadro del centro va arriba; si no cabe entre las esquinas, baja.
+# Las teclas de los textos son las que eligió el jugador en el menú.
+func poner_teclas():
+	var tecla = Controles.nombre("embestir")
+	%TextoTecla.text = tecla.substr(0, 3) if compacto and tecla.length() > 4 else tecla
+	%Letra.text = Controles.nombre("interactuar")
+
+# Los avisos grandes salen justo debajo de la barra de arriba.
 func colocar_centro():
-	centrar(panel_objetivo)
-	var izquierda = panel_vida.position.x + panel_vida.size.x + 8.0
-	var derecha = panel_puntos.position.x - 8.0
-	var cabe = panel_objetivo.position.x >= izquierda and panel_objetivo.position.x + panel_objetivo.size.x <= derecha
-	var abajo = maxf(panel_vida.position.y + panel_vida.size.y, panel_puntos.position.y + panel_puntos.size.y) + 8.0
-	panel_objetivo.position.y = MARGEN if cabe else abajo
-	pos_aviso_y = panel_objetivo.position.y + panel_objetivo.size.y + 22.0
+	barra_superior.reset_size()
+	pos_aviso_y = barra_superior.position.y + barra_superior.size.y + 22.0
