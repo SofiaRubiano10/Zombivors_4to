@@ -5,7 +5,10 @@ extends Node3D
 # un tubo fluorescente que falla, y encima va la misma vista de zombi que en la
 # partida (vista_zombi.gd). La interfaz se arma aquí por código:
 #  - JUGAR: empieza una run nueva en el Piso 1 (el zombi muerde y se funde a negro).
-#  - SELECCIONAR PISO: tarjetas de los 5 pisos; se puede empezar en cualquiera.
+#  - SELECCIONAR PISO: tarjetas de los 5 pisos; se puede empezar en los ya
+#    alcanzados (el 1 siempre; los demás al pasar el anterior: Partida.piso_alcanzado).
+#  - CONTROLES: todas las teclas; cada una se cambia haciendo clic y pulsando otra
+#    (se guardan con el autoload Controles, controles.gd).
 #  - CONFIGURACIÓN: por ahora solo avisa que está en desarrollo.
 #  - SALIR: cierra el juego.
 # Se maneja con ratón, teclado (flechas, Enter, Escape) o mando.
@@ -40,6 +43,16 @@ var columna: VBoxContainer
 var titulo: Label
 var panel_pisos: Control
 var panel_config: Control
+var panel_controles: Control
+# Botón de tecla que espera una tecla nueva (null si ninguno) y lo que cambia.
+var esperando: Button = null
+var esperando_accion = ""
+var esperando_indice = 0
+var botones_tecla = []
+var nota_controles: Label
+var lema: Label
+var hueco: Control
+var pie: Label
 var cortina: ColorRect
 var latido: AudioStreamPlayer
 var vista: Node = null
@@ -92,8 +105,23 @@ func parpadear(delta):
 	if m is StandardMaterial3D:
 		m.emission_energy_multiplier = 2.5 * tubo_encendido
 
+# Esperando una tecla nueva: la primera que se pulse se queda (Esc cancela).
+func _input(evento):
+	if esperando == null or not (evento is InputEventKey) or not evento.pressed or evento.echo:
+		return
+	get_viewport().set_input_as_handled()
+	if evento.physical_keycode == KEY_ESCAPE:
+		nota_controles.text = "Cancelado."
+	else:
+		var quitada = Controles.cambiar(esperando_accion, esperando_indice, evento.physical_keycode)
+		nota_controles.text = "Listo." if quitada == "" else "Esa tecla era de «%s»: ahora no tiene esa tecla." % quitada
+	var b = esperando
+	esperando = null
+	refrescar_teclas()
+	b.grab_focus()
+
 func _unhandled_input(evento):
-	if evento.is_action_pressed("ui_cancel") and not columna.visible and not empezando:
+	if evento.is_action_pressed("ui_cancel") and not columna.visible and not empezando and esperando == null:
 		get_viewport().set_input_as_handled()
 		volver()
 
@@ -130,17 +158,17 @@ func armar_interfaz():
 	izquierda.add_theme_constant_override("separation", 6)
 	izquierda.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	margen.add_child(izquierda)
-	titulo = etiqueta("ZOMBIVORS", TITULO, 118, SANGRE)
+	titulo = etiqueta("ZOMBIVORS", TITULO, 108, SANGRE)
 	titulo.add_theme_color_override("font_outline_color", Color(0.05, 0.0, 0.0))
 	titulo.add_theme_constant_override("outline_size", 14)
 	titulo.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.7))
 	titulo.add_theme_constant_override("shadow_offset_y", 8)
 	izquierda.add_child(titulo)
-	var lema = etiqueta("COME.  ESCÓNDETE.  NO TE PUDRAS.", GRUESA, 24, HUESO)
+	lema = etiqueta("COME.  ESCÓNDETE.  NO TE PUDRAS.", GRUESA, 24, HUESO)
 	lema.modulate.a = 0.75
 	izquierda.add_child(lema)
-	var hueco = Control.new()
-	hueco.custom_minimum_size = Vector2(0, 40)
+	hueco = Control.new()
+	hueco.custom_minimum_size = Vector2(0, 24)
 	izquierda.add_child(hueco)
 	# Las tres vistas ocupan el mismo lugar; se ve una a la vez.
 	var pila = Control.new()
@@ -148,17 +176,20 @@ func armar_interfaz():
 	pila.custom_minimum_size = Vector2(880, 0)
 	izquierda.add_child(pila)
 	columna = VBoxContainer.new()
-	columna.add_theme_constant_override("separation", 10)
+	columna.add_theme_constant_override("separation", 6)
 	pila.add_child(columna)
 	boton_menu(columna, "JUGAR", jugar.bind(1))
 	boton_menu(columna, "SELECCIONAR PISO", abrir_pisos)
+	boton_menu(columna, "CONTROLES", abrir_controles)
 	boton_menu(columna, "CONFIGURACIÓN", abrir_config)
 	boton_menu(columna, "SALIR", salir)
 	panel_pisos = armar_pisos()
 	pila.add_child(panel_pisos)
 	panel_config = armar_config()
 	pila.add_child(panel_config)
-	var pie = etiqueta("FLECHAS  elegir     ENTER  aceptar     ESC  volver", NORMAL, 18, HUESO)
+	panel_controles = armar_controles()
+	pila.add_child(panel_controles)
+	pie = etiqueta("FLECHAS  elegir     ENTER  aceptar     ESC  volver", NORMAL, 18, HUESO)
 	pie.modulate.a = 0.5
 	izquierda.add_child(pie)
 	cortina = ColorRect.new()
@@ -181,10 +212,10 @@ func boton_menu(padre, texto, accion):
 	var b = Button.new()
 	b.text = texto
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	b.custom_minimum_size = Vector2(420, 58)
+	b.custom_minimum_size = Vector2(420, 52)
 	b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	b.add_theme_font_override("font", GRUESA)
-	b.add_theme_font_size_override("font_size", 38)
+	b.add_theme_font_size_override("font_size", 34)
 	b.add_theme_color_override("font_color", HUESO)
 	b.add_theme_color_override("font_hover_color", Color.WHITE)
 	b.add_theme_color_override("font_focus_color", Color.WHITE)
@@ -233,29 +264,42 @@ func armar_pisos():
 	var fila = HBoxContainer.new()
 	fila.add_theme_constant_override("separation", 12)
 	caja.add_child(fila)
+	var alcanzado = Partida.piso_alcanzado()
 	for i in PISOS.size():
 		var z = ZONA.ZONAS[i]
 		var b = Button.new()
 		b.custom_minimum_size = Vector2(162, 228)
-		b.text = "PISO %d\n%s\n\n%d salas\n%s\n%s\n%d min" % [i + 1, PISOS[i].nombre, PISOS[i].salas,
-			contar(z.humanos, "humano", "humanos"), contar(z.tiradores, "tirador", "tiradores"), floori(z.tarde / 60.0)]
+		var abierto = i + 1 <= alcanzado
+		if abierto:
+			b.text = "PISO %d\n%s\n\n%d salas\n%s\n%s\n%d min" % [i + 1, PISOS[i].nombre, PISOS[i].salas,
+				contar(z.humanos, "humano", "humanos"), contar(z.tiradores, "tirador", "tiradores"), floori(z.tarde / 60.0)]
+		else:
+			# Bloqueado: se abre al pasar el piso anterior.
+			b.text = "PISO %d\n???\n\nBLOQUEADO\n\nPasa el piso %d\npara abrirlo" % [i + 1, i]
+			b.disabled = true
+			b.focus_mode = Control.FOCUS_NONE
+			b.mouse_default_cursor_shape = Control.CURSOR_FORBIDDEN
 		b.add_theme_font_override("font", NORMAL)
 		b.add_theme_font_size_override("font_size", 21)
 		b.add_theme_color_override("font_color", HUESO)
 		b.add_theme_color_override("font_hover_color", Color.WHITE)
 		b.add_theme_color_override("font_focus_color", Color.WHITE)
+		b.add_theme_color_override("font_disabled_color", Color(HUESO, 0.35))
 		# Cuanto más alto el piso, más rojo el borde: más peligro.
 		var peligro = Color(0.45, 0.5, 0.45).lerp(SANGRE, i / 4.0)
 		var normal = tarjeta(Color(FONDO, 0.88), Color(peligro, 0.7))
 		var encima = tarjeta(Color(SANGRE_OSCURA, 0.95), HUESO)
+		var cerrado = tarjeta(Color(0.04, 0.04, 0.05, 0.8), Color(HUESO, 0.12))
 		b.add_theme_stylebox_override("normal", normal)
 		b.add_theme_stylebox_override("hover", encima)
 		b.add_theme_stylebox_override("focus", encima)
 		b.add_theme_stylebox_override("pressed", encima)
 		b.add_theme_stylebox_override("hover_pressed", encima)
-		b.pressed.connect(jugar.bind(i + 1))
-		b.mouse_entered.connect(b.grab_focus)
-		b.focus_entered.connect(sonar)
+		b.add_theme_stylebox_override("disabled", cerrado)
+		if abierto:
+			b.pressed.connect(jugar.bind(i + 1))
+			b.mouse_entered.connect(b.grab_focus)
+			b.focus_entered.connect(sonar)
 		fila.add_child(b)
 	boton_menu(caja, "VOLVER", volver)
 	return caja
@@ -305,13 +349,122 @@ func armar_config():
 	boton_menu(caja, "VOLVER", volver)
 	return caja
 
+# Tabla de controles: acción | tecla principal | alternativa. Clic en una tecla y
+# pulsar la nueva. Abajo, la pausa (fija) y restablecer.
+func armar_controles():
+	var caja = VBoxContainer.new()
+	caja.add_theme_constant_override("separation", 8)
+	caja.add_child(etiqueta("CONTROLES", GRUESA, 30, HUESO))
+	var panel = PanelContainer.new()
+	var estilo = tarjeta(Color(FONDO, 0.9), Color(SANGRE, 0.6))
+	estilo.content_margin_left = 22
+	estilo.content_margin_right = 22
+	estilo.content_margin_top = 10
+	estilo.content_margin_bottom = 12
+	panel.add_theme_stylebox_override("panel", estilo)
+	panel.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	caja.add_child(panel)
+	var tabla = GridContainer.new()
+	tabla.columns = 3
+	tabla.add_theme_constant_override("h_separation", 14)
+	tabla.add_theme_constant_override("v_separation", 4)
+	panel.add_child(tabla)
+	for texto in ["ACCIÓN", "PRINCIPAL", "ALTERNATIVA"]:
+		var c = etiqueta(texto, NORMAL, 16, HUESO)
+		c.modulate.a = 0.55
+		tabla.add_child(c)
+	for par in Controles.ACCIONES:
+		var nombre = etiqueta(par[1], NORMAL, 20, HUESO)
+		nombre.custom_minimum_size.x = 230
+		tabla.add_child(nombre)
+		for i in 2:
+			var b = boton_tecla(par[0], i)
+			tabla.add_child(b)
+			botones_tecla.append(b)
+	tabla.add_child(etiqueta("Pausa / volver", NORMAL, 20, Color(HUESO, 0.6)))
+	var fija = etiqueta("ESC (fija)", GRUESA, 20, Color(HUESO, 0.6))
+	fija.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	tabla.add_child(fija)
+	tabla.add_child(Control.new())
+	nota_controles = etiqueta("Haz clic en una tecla y pulsa la nueva. ESC cancela.", NORMAL, 18, HUESO)
+	nota_controles.modulate.a = 0.7
+	caja.add_child(nota_controles)
+	var fila = HBoxContainer.new()
+	fila.add_theme_constant_override("separation", 12)
+	caja.add_child(fila)
+	boton_menu(fila, "VOLVER", volver)
+	boton_menu(fila, "RESTABLECER", restablecer_controles)
+	for b in fila.get_children():
+		b.custom_minimum_size.x = 260
+	return caja
+
+func boton_tecla(accion, indice):
+	var b = Button.new()
+	b.custom_minimum_size = Vector2(170, 34)
+	b.add_theme_font_override("font", GRUESA)
+	b.add_theme_font_size_override("font_size", 19)
+	b.add_theme_color_override("font_color", HUESO)
+	b.add_theme_color_override("font_hover_color", Color.WHITE)
+	b.add_theme_color_override("font_focus_color", Color.WHITE)
+	var normal = tarjeta(Color(0.16, 0.17, 0.19, 0.95), Color(HUESO, 0.25))
+	normal.border_width_bottom = 4
+	var encima = tarjeta(Color(SANGRE_OSCURA, 0.95), HUESO)
+	encima.border_width_bottom = 4
+	b.add_theme_stylebox_override("normal", normal)
+	b.add_theme_stylebox_override("hover", encima)
+	b.add_theme_stylebox_override("focus", encima)
+	b.add_theme_stylebox_override("pressed", encima)
+	b.add_theme_stylebox_override("hover_pressed", encima)
+	b.set_meta("accion", accion)
+	b.set_meta("indice", indice)
+	b.pressed.connect(esperar_tecla.bind(b))
+	b.mouse_entered.connect(b.grab_focus)
+	b.focus_entered.connect(sonar)
+	return b
+
+func esperar_tecla(b):
+	if esperando != null:
+		return
+	esperando = b
+	esperando_accion = b.get_meta("accion")
+	esperando_indice = b.get_meta("indice")
+	b.text = "pulsa una tecla…"
+	nota_controles.text = "Pulsa la tecla nueva para «%s». ESC cancela." % nombre_accion(esperando_accion)
+
+func nombre_accion(accion):
+	for par in Controles.ACCIONES:
+		if par[0] == accion:
+			return par[1]
+	return accion
+
+func refrescar_teclas():
+	for b in botones_tecla:
+		var t = Controles.teclas_de(b.get_meta("accion"))[b.get_meta("indice")]
+		b.text = Controles.nombre_tecla(t)
+
+func restablecer_controles():
+	Controles.restablecer()
+	refrescar_teclas()
+	nota_controles.text = "Controles de fábrica restablecidos."
+
+func abrir_controles():
+	refrescar_teclas()
+	nota_controles.text = "Haz clic en una tecla y pulsa la nueva. ESC cancela."
+	mostrar(panel_controles)
+
 # ------------------------------------------------------------------ acciones
 
 # Muestra una de las tres vistas (menú, pisos, configuración) y le da el foco.
 func mostrar(vista_nueva):
-	for v in [columna, panel_pisos, panel_config]:
+	for v in [columna, panel_pisos, panel_config, panel_controles]:
 		if v != null:
 			v.visible = v == vista_nueva
+	# En las secciones el título se achica: deja sitio (la pantalla base es 1152x648).
+	var principal = vista_nueva == columna
+	titulo.add_theme_font_size_override("font_size", 108 if principal else 62)
+	lema.visible = principal
+	hueco.custom_minimum_size.y = 24 if principal else 8
+	pie.visible = vista_nueva != panel_controles
 	if vista_nueva == null:
 		return
 	vista_nueva.modulate.a = 0.0

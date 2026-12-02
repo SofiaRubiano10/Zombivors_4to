@@ -188,7 +188,25 @@ func siguiente_zona():
 	var salud = salud_del_jugador()
 	vida_guardada = salud.vida if salud != null else -1
 	zona += 1
+	registrar_piso(zona)
 	print("pasa a la zona ", zona, " con ", vida_guardada, " de vida")
+
+# Clase 9: el progreso queda guardado (junto al récord, en el archivo de Puntuacion):
+# el piso más alto al que se llegó. El menú solo deja elegir los pisos alcanzados,
+# o sea, aquellos cuyos pisos anteriores ya se pasaron.
+static func piso_alcanzado() -> int:
+	var cfg = ConfigFile.new()
+	if cfg.load(Puntuacion.archivo) != OK:
+		return 1
+	return maxi(1, int(cfg.get_value("progreso", "piso", 1)))
+
+static func registrar_piso(numero):
+	if numero <= piso_alcanzado():
+		return
+	var cfg = ConfigFile.new()
+	cfg.load(Puntuacion.archivo)
+	cfg.set_value("progreso", "piso", numero)
+	cfg.save(Puntuacion.archivo)
 
 # Todo lo que dura una run vuelve a empezar.
 static func nueva_run():
