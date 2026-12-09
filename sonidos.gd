@@ -15,6 +15,7 @@ const CANALES = 8
 # Clase 8: el latido del cazador no es un .ogg: se genera con dos golpes graves
 # ("lub-dub") que se apagan solos. Se arma una vez y se reutiliza.
 var latido_cache: AudioStreamWAV = null
+var impacto_cache: AudioStreamWAV = null
 
 var sonidos = {}
 var canales = []
@@ -73,3 +74,43 @@ func tocar(nombre):
 	# Un poco de variación para que repetirse no suene a máquina.
 	c.pitch_scale = randf_range(0.93, 1.07)
 	c.play()
+
+# Feedback A2: golpe pesado y claro cuando la embestida aturde a un humano.
+func tocar_impacto_embestida():
+	if sonidos.has("golpe"):
+		var c = canales[siguiente]
+		siguiente = (siguiente + 1) % CANALES
+		c.stream = sonidos["golpe"]
+		c.volume_db = 1.5
+		c.pitch_scale = randf_range(0.78, 0.88)
+		c.play()
+	var sub = canales[siguiente]
+	siguiente = (siguiente + 1) % CANALES
+	sub.stream = impacto_embestida()
+	sub.volume_db = -1.0
+	sub.pitch_scale = randf_range(0.94, 1.06)
+	sub.play()
+
+func impacto_embestida() -> AudioStreamWAV:
+	if impacto_cache != null:
+		return impacto_cache
+	var muestras = 22050
+	var dur = 0.28
+	var total = int(muestras * dur)
+	var datos = PackedByteArray()
+	datos.resize(total * 2)
+	var rng = RandomNumberGenerator.new()
+	rng.seed = 42
+	for i in total:
+		var t = float(i) / muestras
+		var grave = golpe_grave(t, 0.0, 118.0, 1.0)
+		var estallido = rng.randf_range(-1.0, 1.0) * exp(-t * 32.0) * 0.55
+		var v = clampf(grave + estallido, -1.0, 1.0)
+		datos.encode_s16(i * 2, int(v * 31000.0))
+	var w = AudioStreamWAV.new()
+	w.format = AudioStreamWAV.FORMAT_16_BITS
+	w.mix_rate = muestras
+	w.stereo = false
+	w.data = datos
+	impacto_cache = w
+	return w

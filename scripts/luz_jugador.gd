@@ -115,6 +115,8 @@ func pintar_pantalla() -> void:
 	m.set_shader_parameter("aspecto", tam.x / maxf(tam.y, 1.0))
 	m.set_shader_parameter("radio", radio)
 	m.set_shader_parameter("oscuridad", minf(sombra, 0.95))
+	m.set_shader_parameter("pudricion", clampf(1.0 - vista_suave, 0.0, 1.0))
+	m.set_shader_parameter("tiempo", Time.get_ticks_msec() / 1000.0)
 	m.set_shader_parameter("tinte", Color.BLACK.lerp(Color(0.2, 0.0, 0.01), amenaza_suave))
 
 # La cuenta, aparte para poder probarla: sin oscuridad 0; a oscuras la energía base.

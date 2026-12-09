@@ -14,8 +14,13 @@ const AMARILLO_CARNE = Color("#D4A373")
 var t = 0.0
 var material = StandardMaterial3D.new()
 
-static func crear(padre: Node, posicion: Vector3) -> void:
+var color = AMARILLO_CARNE
+
+static func crear(padre: Node, posicion: Vector3, color_onda: Color = AMARILLO_CARNE, radio: float = 3.0, dura: float = 0.6) -> void:
 	var o = Onda.new()
+	o.color = color_onda
+	o.radio_final = radio
+	o.duracion = dura
 	padre.add_child(o)
 	o.global_position = Vector3(posicion.x, 0.05, posicion.z)
 
@@ -28,7 +33,7 @@ func _ready():
 	mesh = aro
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	material.albedo_color = AMARILLO_CARNE
+	material.albedo_color = color
 	material_override = material
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	actualizar()

@@ -53,6 +53,12 @@ func mostrar(gano, motivo, pisos, pisos_total, devorados, puntos, record, nuevo_
 	boton.add_theme_font_size_override("font_size", 22)
 	boton.pressed.connect(elegir)
 	columna.add_child(boton)
+	var menu = Button.new()
+	menu.text = "Menú principal"
+	menu.custom_minimum_size = Vector2(320, 48)
+	menu.add_theme_font_size_override("font_size", 20)
+	menu.pressed.connect(ir_al_menu)
+	columna.add_child(menu)
 	boton.grab_focus.call_deferred()
 	visible = true
 
@@ -69,3 +75,11 @@ func elegir():
 		return
 	visible = false
 	otra_vez.emit()
+
+func ir_al_menu():
+	if not visible:
+		return
+	visible = false
+	get_tree().paused = false
+	Partida.nueva_run()
+	get_tree().change_scene_to_file("res://menu_inicio.tscn")

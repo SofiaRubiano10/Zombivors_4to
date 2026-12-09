@@ -6,3 +6,4 @@
 [node name="Modelo" instance=ExtResource("1_modelo")]
 transform = Transform3D(-0.58, 0, 0, 0, 0.58, 0, 0, 0, -0.58, 0, 0, 0)
 script = ExtResource("2_animado")
+brazos_zombi_al_frente = true
