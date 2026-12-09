@@ -20,7 +20,15 @@ extends CharacterBody3D
 
 signal sospecha
 signal me_vio
+signal aturdido_signal
 signal devorado_signal
+
+const COLOR_TRANQUILO = Color(0.698, 0.133, 0.133)
+const COLOR_BUSCANDO = Color(0.92, 0.50, 0.16)
+const COLOR_ALERTA = Color(0.98, 0.14, 0.14)
+const COLOR_ATURDIDO = Color(1.0, 0.86, 0.16)
+const COLOR_COMIBLE = Color(0.18, 0.96, 0.36)
+const COLOR_FLASH = Color(1.0, 0.97, 0.78)
 
 enum Estado { PATRULLAR, ESPERAR, PERSEGUIR, ATACAR, BUSCAR, MIRAR, VOLVER, SOSPECHA, ATURDIDO, SUJETADO }
 
@@ -56,6 +64,14 @@ var ultimo_visto = Vector3.ZERO
 var punto_ruido = Vector3.ZERO
 # Lo que le queda sujetado por el mordisco.
 var sujetado = 0.0
+# Feedback visual de estado (A1) y destello al recibir embestida (A2).
+var borde_estado: ShaderMaterial = null
+var aro_estado: MeshInstance3D = null
+var mat_aro_estado: StandardMaterial3D = null
+var flash_golpe = 0.0
+var tiempo_amarillo_aturdido = 0.0
+var pulso_estado = 0.0
+var mordisco_jugador = null
 # El modelo (personaje/modelo_guardia.tscn) trae el AnimationPlayer; sin modelo, no se anima.
 @onready var anim = get_node_or_null("Modelo/AnimationPlayer")
 @onready var vision = $Vision
@@ -67,9 +83,12 @@ func _ready():
 	if Mutaciones.tiene("Sombra"):
 		rango_vision *= 0.75
 		rango_perder *= 0.75
-	# Criterio visual 1: contorno rojo cuando el zombi está cerca.
-	BordeRojo.poner(self)
+	# Feedback A1: material propio por humano (rojo: te vio, amarillo: aturdido, verde: comible).
+	borde_estado = BordeRojo.poner_propio(self)
+	crear_aro_estado()
 	jugador = get_tree().get_first_node_in_group("jugador")
+	if jugador != null:
+		mordisco_jugador = jugador.get_node_or_null("Mordisco")
 	for d in ruta:
 		puntos.append(global_position + d)
 	if jugador != null and jugador.has_signal("hizo_ruido"):
@@ -116,6 +135,7 @@ func _physics_process(delta):
 			frenar()
 			girar_hacia(jugador.global_position, giro_forcejeo * delta)
 	move_and_slide()
+	actualizar_estado_visual(delta)
 
 # El orden ES la regla: el primer if que se cumple gana.
 func decidir(d, ve, alerta):
@@ -211,9 +231,115 @@ func puede_verme(pos):
 
 func aturdir(segundos):
 	reloj = segundos
+	flash_golpe = 1.0
+	# Breve instante amarillo al impactar para que se lea embestir -> aturdido -> verde (comer).
+	tiempo_amarillo_aturdido = 0.35
+	reproducir("hit")
 	if estado != Estado.ATURDIDO:
 		cambiar_a(Estado.ATURDIDO, distancia_a(jugador.global_position))
+	aturdido_signal.emit()
 	frenar()
+
+func crear_aro_estado():
+	var aro = TorusMesh.new()
+	aro.inner_radius = 0.46
+	aro.outer_radius = 0.62
+	aro.rings = 32
+	aro.ring_segments = 6
+	mat_aro_estado = StandardMaterial3D.new()
+	mat_aro_estado.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat_aro_estado.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat_aro_estado.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	mat_aro_estado.albedo_color = Color(COLOR_TRANQUILO, 0.0)
+	aro_estado = MeshInstance3D.new()
+	aro_estado.name = "AroEstado"
+	aro_estado.mesh = aro
+	aro_estado.scale = Vector3(1.0, 0.12, 1.0)
+	aro_estado.position = Vector3(0.0, 0.06, 0.0)
+	aro_estado.material_override = mat_aro_estado
+	aro_estado.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	aro_estado.visible = false
+	add_child(aro_estado)
+
+func es_comible() -> bool:
+	if jugador == null or not is_instance_valid(jugador):
+		return false
+	if estado == Estado.SUJETADO:
+		return true
+	var alcance_m = mordisco_jugador.alcance if mordisco_jugador != null and "alcance" in mordisco_jugador else 1.2
+	return distancia_a(jugador.global_position) <= alcance_m and not puede_verme(jugador.global_position)
+
+func estado_visual() -> String:
+	if estado == Estado.SUJETADO:
+		return "comible"
+	if estado == Estado.ATURDIDO:
+		if tiempo_amarillo_aturdido <= 0.0 and es_comible():
+			return "comible"
+		return "aturdido"
+	if es_comible():
+		return "comible"
+	if alerta_en(estado):
+		return "alerta"
+	if estado == Estado.SOSPECHA or estado == Estado.BUSCAR or estado == Estado.MIRAR:
+		return "buscando"
+	return "tranquilo"
+
+func actualizar_estado_visual(delta):
+	pulso_estado += delta
+	tiempo_amarillo_aturdido = maxf(tiempo_amarillo_aturdido - delta, 0.0)
+	flash_golpe = ControlEfectos.decaer(flash_golpe, 0.0, ControlEfectos.k_para(0.28), delta)
+	var tipo = estado_visual()
+	var color = COLOR_TRANQUILO
+	var intensidad = 1.0
+	var alcance = 4.2
+	var relleno = 0.2
+	var alfa_aro = 0.0
+	var escala_aro = 1.0
+	var onda = 0.5 + 0.5 * sin(pulso_estado * 7.5)
+	match tipo:
+		"comible":
+			color = COLOR_COMIBLE
+			intensidad = 2.9 + 0.7 * onda
+			alcance = 12.0
+			relleno = 0.52
+			alfa_aro = 0.68 + 0.24 * onda
+			escala_aro = 1.04 + 0.08 * onda
+		"aturdido":
+			color = COLOR_ATURDIDO
+			intensidad = 2.9 + 0.6 * onda
+			alcance = 13.0
+			relleno = 0.55
+			alfa_aro = 0.62 + 0.24 * onda
+			escala_aro = 1.0 + 0.07 * onda
+		"alerta":
+			color = COLOR_ALERTA
+			intensidad = 3.0 + 0.5 * onda
+			alcance = 11.0
+			relleno = 0.45
+			alfa_aro = 0.55 + 0.2 * onda
+		"buscando":
+			color = COLOR_BUSCANDO
+			intensidad = 1.75
+			alcance = 7.0
+			relleno = 0.28
+			alfa_aro = 0.32
+	if flash_golpe > 0.01:
+		color = color.lerp(COLOR_FLASH, flash_golpe)
+		intensidad = lerpf(intensidad, 6.2, flash_golpe)
+		relleno = lerpf(relleno, 1.0, flash_golpe)
+		alcance = maxf(alcance, 16.0)
+		alfa_aro = maxf(alfa_aro, 0.9 * flash_golpe)
+		escala_aro = maxf(escala_aro, 1.0 + 0.35 * flash_golpe)
+	if borde_estado != null:
+		borde_estado.set_shader_parameter("color", color)
+		borde_estado.set_shader_parameter("intensidad", intensidad)
+		borde_estado.set_shader_parameter("alcance", alcance)
+		borde_estado.set_shader_parameter("relleno", relleno)
+	if aro_estado != null and mat_aro_estado != null:
+		aro_estado.visible = alfa_aro > 0.02
+		if aro_estado.visible:
+			mat_aro_estado.albedo_color = Color(color.r, color.g, color.b, alfa_aro)
+			aro_estado.scale = Vector3(escala_aro, 0.12, escala_aro)
 
 # El mordisco lo llama cada cuadro con un margen corto: si el zombi suelta,
 # al rato el humano queda libre.

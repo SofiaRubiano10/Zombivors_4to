@@ -16,6 +16,12 @@ extends Node3D
 @export var limite_min = Vector2(-10, -10)
 @export var limite_max = Vector2(10, 10)
 
+# Puertas detectadas al cargar el piso (usadas por los marcos A3 y el minimapa A5).
+var puertas_detectadas: Array = []
+
+func _ready():
+	puertas_detectadas = MarcosPuertas.construir(self)
+
 func inicio() -> Vector3:
 	var m = get_node_or_null("Puntos/Inicio")
 	return m.global_position if m != null else Vector3.ZERO

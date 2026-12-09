@@ -7,9 +7,10 @@ extends Node3D
 #  - JUGAR: empieza una run nueva en el Piso 1 (el zombi muerde y se funde a negro).
 #  - SELECCIONAR PISO: tarjetas de los 5 pisos; se puede empezar en los ya
 #    alcanzados (el 1 siempre; los demás al pasar el anterior: Partida.piso_alcanzado).
-#  - CONTROLES: todas las teclas; cada una se cambia haciendo clic y pulsando otra
-#    (se guardan con el autoload Controles, controles.gd).
-#  - CONFIGURACIÓN: por ahora solo avisa que está en desarrollo.
+#  - CONTROLES: teclas o botones de mouse; cada uno se cambia haciendo clic y pulsando
+#    el nuevo (se guardan con el autoload Controles, controles.gd).
+#  - CONFIGURACIÓN: volumen general, pantalla completa y acceso a controles
+#    (se guarda con el autoload Config, config.gd).
 #  - SALIR: cierra el juego.
 # Se maneja con ratón, teclado (flechas, Enter, Escape) o mando.
 
@@ -48,8 +49,13 @@ var panel_controles: Control
 var esperando: Button = null
 var esperando_accion = ""
 var esperando_indice = 0
+var esperando_cuadro = 0
 var botones_tecla = []
 var nota_controles: Label
+var slider_volumen: HSlider
+var etiqueta_volumen: Label
+var boton_pantalla: Button
+var nota_config: Label
 var lema: Label
 var hueco: Control
 var pie: Label
@@ -105,16 +111,30 @@ func parpadear(delta):
 	if m is StandardMaterial3D:
 		m.emission_energy_multiplier = 2.5 * tubo_encendido
 
-# Esperando una tecla nueva: la primera que se pulse se queda (Esc cancela).
+# Esperando una tecla o botón de mouse nuevo (Esc cancela).
 func _input(evento):
-	if esperando == null or not (evento is InputEventKey) or not evento.pressed or evento.echo:
+	if esperando == null or Engine.get_process_frames() == esperando_cuadro:
+		return
+	var codigo = 0
+	if evento is InputEventKey and evento.pressed and not evento.echo:
+		if evento.physical_keycode == KEY_ESCAPE:
+			get_viewport().set_input_as_handled()
+			nota_controles.text = "Cancelado."
+			_cerrar_espera()
+			return
+		codigo = evento.physical_keycode
+	elif evento is InputEventMouseButton and evento.pressed:
+		codigo = Controles.codigo_mouse(evento.button_index)
+		if codigo == 0:
+			return
+	else:
 		return
 	get_viewport().set_input_as_handled()
-	if evento.physical_keycode == KEY_ESCAPE:
-		nota_controles.text = "Cancelado."
-	else:
-		var quitada = Controles.cambiar(esperando_accion, esperando_indice, evento.physical_keycode)
-		nota_controles.text = "Listo." if quitada == "" else "Esa tecla era de «%s»: ahora no tiene esa tecla." % quitada
+	var quitada = Controles.cambiar(esperando_accion, esperando_indice, codigo)
+	nota_controles.text = "Listo." if quitada == "" else "Ese control era de «%s»: ahora quedó vacío." % quitada
+	_cerrar_espera()
+
+func _cerrar_espera():
 	var b = esperando
 	esperando = null
 	refrescar_teclas()
@@ -182,7 +202,8 @@ func armar_interfaz():
 	boton_menu(columna, "SELECCIONAR PISO", abrir_pisos)
 	boton_menu(columna, "CONTROLES", abrir_controles)
 	boton_menu(columna, "CONFIGURACIÓN", abrir_config)
-	boton_menu(columna, "SALIR", salir)
+	if not OS.has_feature("web"):
+		boton_menu(columna, "SALIR", salir)
 	panel_pisos = armar_pisos()
 	pila.add_child(panel_pisos)
 	panel_config = armar_config()
@@ -271,8 +292,10 @@ func armar_pisos():
 		b.custom_minimum_size = Vector2(162, 228)
 		var abierto = i + 1 <= alcanzado
 		if abierto:
-			b.text = "PISO %d\n%s\n\n%d salas\n%s\n%s\n%d min" % [i + 1, PISOS[i].nombre, PISOS[i].salas,
-				contar(z.humanos, "humano", "humanos"), contar(z.tiradores, "tirador", "tiradores"), floori(z.tarde / 60.0)]
+			var seg = int(z.tarde)
+			var tiempo_txt = "%d:%02d" % [floori(seg / 60.0), seg % 60]
+			b.text = "PISO %d\n%s\n\n%d salas\n%s\n%s\n%s" % [i + 1, PISOS[i].nombre, PISOS[i].salas,
+				contar(z.humanos, "humano", "humanos"), contar(z.tiradores, "tirador", "tiradores"), tiempo_txt]
 		else:
 			# Bloqueado: se abre al pasar el piso anterior.
 			b.text = "PISO %d\n???\n\nBLOQUEADO\n\nPasa el piso %d\npara abrirlo" % [i + 1, i]
@@ -328,26 +351,119 @@ func tarjeta(fondo, borde):
 
 func armar_config():
 	var caja = VBoxContainer.new()
-	caja.add_theme_constant_override("separation", 18)
+	caja.add_theme_constant_override("separation", 12)
+	caja.add_child(etiqueta("CONFIGURACIÓN", GRUESA, 30, HUESO))
 	var panel = PanelContainer.new()
-	var estilo = tarjeta(Color(FONDO, 0.92), Color(SANGRE, 0.7))
-	estilo.content_margin_left = 28
-	estilo.content_margin_right = 28
-	estilo.content_margin_top = 22
-	estilo.content_margin_bottom = 26
+	var estilo = tarjeta(Color(FONDO, 0.9), Color(SANGRE, 0.6))
+	estilo.content_margin_left = 26
+	estilo.content_margin_right = 26
+	estilo.content_margin_top = 18
+	estilo.content_margin_bottom = 20
 	panel.add_theme_stylebox_override("panel", estilo)
 	panel.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	caja.add_child(panel)
-	var dentro = VBoxContainer.new()
-	dentro.add_theme_constant_override("separation", 10)
-	panel.add_child(dentro)
-	dentro.add_child(etiqueta("CONFIGURACIÓN", GRUESA, 34, HUESO))
-	dentro.add_child(etiqueta("En desarrollo", TITULO, 46, SANGRE))
-	var texto = etiqueta("Esta sección aún está en desarrollo.\nPronto podrás ajustar el sonido, la pantalla y los controles.", NORMAL, 22, HUESO)
-	texto.modulate.a = 0.8
-	dentro.add_child(texto)
-	boton_menu(caja, "VOLVER", volver)
+	var tabla = GridContainer.new()
+	tabla.columns = 2
+	tabla.add_theme_constant_override("h_separation", 24)
+	tabla.add_theme_constant_override("v_separation", 14)
+	panel.add_child(tabla)
+	var lbl_vol = etiqueta("Volumen general", NORMAL, 22, HUESO)
+	lbl_vol.custom_minimum_size.x = 220
+	tabla.add_child(lbl_vol)
+	var fila_vol = HBoxContainer.new()
+	fila_vol.add_theme_constant_override("separation", 14)
+	tabla.add_child(fila_vol)
+	slider_volumen = HSlider.new()
+	slider_volumen.min_value = 0.0
+	slider_volumen.max_value = 100.0
+	slider_volumen.step = 5.0
+	slider_volumen.custom_minimum_size = Vector2(210, 34)
+	slider_volumen.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var pista = StyleBoxFlat.new()
+	pista.bg_color = Color(0.16, 0.17, 0.19, 0.95)
+	pista.set_corner_radius_all(4)
+	pista.content_margin_top = 6
+	pista.content_margin_bottom = 6
+	var relleno = StyleBoxFlat.new()
+	relleno.bg_color = SANGRE
+	relleno.set_corner_radius_all(4)
+	relleno.content_margin_top = 6
+	relleno.content_margin_bottom = 6
+	var relleno_foco = relleno.duplicate()
+	relleno_foco.bg_color = Color(0.92, 0.2, 0.16)
+	slider_volumen.add_theme_stylebox_override("slider", pista)
+	slider_volumen.add_theme_stylebox_override("grabber_area", relleno)
+	slider_volumen.add_theme_stylebox_override("grabber_area_highlight", relleno_foco)
+	slider_volumen.value_changed.connect(cambiar_volumen)
+	slider_volumen.drag_ended.connect(func(_cambio): sonar())
+	fila_vol.add_child(slider_volumen)
+	etiqueta_volumen = etiqueta("100 %", GRUESA, 22, HUESO)
+	etiqueta_volumen.custom_minimum_size.x = 64
+	etiqueta_volumen.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	fila_vol.add_child(etiqueta_volumen)
+	tabla.add_child(etiqueta("Pantalla", NORMAL, 22, HUESO))
+	boton_pantalla = boton_opcion("VENTANA", alternar_pantalla)
+	tabla.add_child(boton_pantalla)
+	tabla.add_child(etiqueta("Teclas", NORMAL, 22, HUESO))
+	tabla.add_child(boton_opcion("EDITAR CONTROLES", abrir_controles))
+	nota_config = etiqueta("Los ajustes se guardan automáticamente.", NORMAL, 18, HUESO)
+	nota_config.modulate.a = 0.7
+	caja.add_child(nota_config)
+	var fila = HBoxContainer.new()
+	fila.add_theme_constant_override("separation", 12)
+	caja.add_child(fila)
+	boton_menu(fila, "VOLVER", volver)
+	boton_menu(fila, "RESTABLECER", restablecer_config)
+	for b in fila.get_children():
+		b.custom_minimum_size.x = 260
 	return caja
+
+func boton_opcion(texto, accion):
+	var b = Button.new()
+	b.text = texto
+	b.custom_minimum_size = Vector2(288, 38)
+	b.add_theme_font_override("font", GRUESA)
+	b.add_theme_font_size_override("font_size", 20)
+	b.add_theme_color_override("font_color", HUESO)
+	b.add_theme_color_override("font_hover_color", Color.WHITE)
+	b.add_theme_color_override("font_focus_color", Color.WHITE)
+	var normal = tarjeta(Color(0.16, 0.17, 0.19, 0.95), Color(HUESO, 0.25))
+	normal.border_width_bottom = 4
+	var encima = tarjeta(Color(SANGRE_OSCURA, 0.95), HUESO)
+	encima.border_width_bottom = 4
+	b.add_theme_stylebox_override("normal", normal)
+	b.add_theme_stylebox_override("hover", encima)
+	b.add_theme_stylebox_override("focus", encima)
+	b.add_theme_stylebox_override("pressed", encima)
+	b.add_theme_stylebox_override("hover_pressed", encima)
+	b.pressed.connect(accion)
+	b.mouse_entered.connect(b.grab_focus)
+	b.focus_entered.connect(sonar)
+	return b
+
+func refrescar_config():
+	var pct = int(round(Config.volumen * 100.0))
+	slider_volumen.set_value_no_signal(pct)
+	etiqueta_volumen.text = "SILENCIO" if pct == 0 else "%d %%" % pct
+	var es_completa = DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
+	boton_pantalla.text = "PANTALLA COMPLETA" if es_completa else "VENTANA"
+
+func cambiar_volumen(valor):
+	Config.aplicar_volumen(valor / 100.0)
+	var pct = int(round(valor))
+	etiqueta_volumen.text = "SILENCIO" if pct == 0 else "%d %%" % pct
+	nota_config.text = "Sonido silenciado." if pct == 0 else "Volumen ajustado al %d %%." % pct
+
+func alternar_pantalla():
+	var es_completa = DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
+	Config.aplicar_pantalla(not es_completa)
+	refrescar_config()
+	nota_config.text = "Pantalla completa activada." if not es_completa else "Modo ventana activado."
+
+func restablecer_config():
+	Config.restablecer()
+	refrescar_config()
+	nota_config.text = "Configuración de fábrica restablecida."
 
 # Tabla de controles: acción | tecla principal | alternativa. Clic en una tecla y
 # pulsar la nueva. Abajo, la pausa (fija) y restablecer.
@@ -386,7 +502,7 @@ func armar_controles():
 	fija.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	tabla.add_child(fija)
 	tabla.add_child(Control.new())
-	nota_controles = etiqueta("Haz clic en una tecla y pulsa la nueva. ESC cancela.", NORMAL, 18, HUESO)
+	nota_controles = etiqueta("Haz clic y pulsa una tecla o botón del mouse. ESC cancela.", NORMAL, 18, HUESO)
 	nota_controles.modulate.a = 0.7
 	caja.add_child(nota_controles)
 	var fila = HBoxContainer.new()
@@ -428,8 +544,9 @@ func esperar_tecla(b):
 	esperando = b
 	esperando_accion = b.get_meta("accion")
 	esperando_indice = b.get_meta("indice")
-	b.text = "pulsa una tecla…"
-	nota_controles.text = "Pulsa la tecla nueva para «%s». ESC cancela." % nombre_accion(esperando_accion)
+	esperando_cuadro = Engine.get_process_frames()
+	b.text = "pulsa tecla o clic…"
+	nota_controles.text = "Pulsa una tecla o botón del mouse para «%s». ESC cancela." % nombre_accion(esperando_accion)
 
 func nombre_accion(accion):
 	for par in Controles.ACCIONES:
@@ -439,8 +556,8 @@ func nombre_accion(accion):
 
 func refrescar_teclas():
 	for b in botones_tecla:
-		var t = Controles.teclas_de(b.get_meta("accion"))[b.get_meta("indice")]
-		b.text = Controles.nombre_tecla(t)
+		var codigo = Controles.teclas_de(b.get_meta("accion"))[b.get_meta("indice")]
+		b.text = Controles.nombre_tecla(codigo)
 
 func restablecer_controles():
 	Controles.restablecer()
@@ -449,7 +566,7 @@ func restablecer_controles():
 
 func abrir_controles():
 	refrescar_teclas()
-	nota_controles.text = "Haz clic en una tecla y pulsa la nueva. ESC cancela."
+	nota_controles.text = "Haz clic y pulsa una tecla o botón del mouse. ESC cancela."
 	mostrar(panel_controles)
 
 # ------------------------------------------------------------------ acciones
@@ -488,6 +605,8 @@ func abrir_pisos():
 	mostrar(panel_pisos)
 
 func abrir_config():
+	refrescar_config()
+	nota_config.text = "Los ajustes se guardan automáticamente."
 	mostrar(panel_config)
 
 # Empieza una run nueva en el piso elegido: el zombi muerde y todo se funde a negro.
@@ -497,6 +616,8 @@ func jugar(piso):
 	empezando = true
 	Partida.nueva_run()
 	Partida.zona = piso
+	if piso == 1:
+		TutorialCombate.terminado = false
 	Puntuacion.total = 0
 	Puntuacion.devorados = 0
 	Puntuacion.gastado = 0

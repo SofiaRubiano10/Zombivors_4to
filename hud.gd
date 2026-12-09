@@ -42,6 +42,8 @@ const COLOR_COMIDA = Color(0.831, 0.639, 0.451)
 const COLOR_APAGADO = Color(0.09, 0.094, 0.106, 0.9)
 const COLOR_SANO = Color("#7FA650")
 const COLOR_AMBAR = Color(0.96, 0.72, 0.28)
+const COLOR_ATURDIDO = Color(1.0, 0.86, 0.16)
+const COLOR_COMIBLE = Color(0.18, 0.96, 0.36)
 const COLOR_PODRIDO = Color(0.55, 0.85, 0.25)
 const COLOR_CEREBRO = Color(0.96, 0.62, 0.7)
 const COLOR_SALIDA = Color(0.2, 0.8, 0.3)
@@ -147,7 +149,11 @@ var comidos = []
 var pausa_cerebro = 0.0
 # A quién apunta el aviso de la E (un alimento o un humano) y "?"/"!" por humano.
 var aviso_de = null
+var aviso_activo = null
 var marcas = {}
+var flash_impacto: ColorRect = null
+var minimapa: Minimapa = null
+var tutorial: TutorialCombate = null
 
 func _ready():
 	PielFlat.aplicar(raiz.theme)
@@ -157,6 +163,22 @@ func _ready():
 	mordisco = jugador.get_node_or_null("Mordisco")
 	embestida = jugador.get_node_or_null("Embestida")
 	panel_embestida.visible = embestida != null
+	if embestida != null and embestida.has_signal("choco"):
+		embestida.choco.connect(_al_chocar_embestida)
+	flash_impacto = ColorRect.new()
+	flash_impacto.set_anchors_preset(Control.PRESET_FULL_RECT)
+	flash_impacto.color = Color(1.0, 0.92, 0.56, 0.0)
+	flash_impacto.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	raiz.add_child(flash_impacto)
+	raiz.move_child(flash_impacto, 0)
+	minimapa = Minimapa.new()
+	raiz.add_child(minimapa)
+	tutorial = TutorialCombate.new()
+	raiz.add_child(tutorial)
+	Controles.cambiaron.connect(poner_teclas)
+	var lbl_salida = marca_salida.get_node_or_null("Texto")
+	if lbl_salida != null:
+		lbl_salida.text = "ESCALERA ↑"
 	salud = jugador.get_node("Salud")
 	vida_max = maxi(salud.vida_inicial if salud.vida_inicial > 0 else salud.vida, 1)
 	vida_actual = salud.vida
@@ -209,7 +231,7 @@ func conectar_partida():
 	var p = get_tree().get_first_node_in_group("partida")
 	if p == null:
 		return
-	p.salida_abierta.connect(avisar.bind("SALIDA ABIERTA", COLOR_SALIDA, 1))
+	p.salida_abierta.connect(avisar.bind("ESCALERA ABIERTA", COLOR_SALIDA, 1))
 	p.zona_cambiada.connect(func(n): avisar("PISO " + str(n), COLOR_HUESO, 1))
 	p.salida_cerrada.connect(avisar.bind("SALIDA CERRADA", COLOR_PELIGRO, 2))
 
@@ -234,6 +256,14 @@ func conectar_humano(h):
 		h.me_vio.connect(avisar.bind("TE VIO", COLOR_PELIGRO, 2))
 	if h.has_signal("sospecha"):
 		h.sospecha.connect(avisar.bind("SOSPECHA", COLOR_AMBAR, 1))
+	if tutorial != null and is_instance_valid(tutorial):
+		tutorial.conectar_humano(h)
+
+func _al_chocar_embestida(_posicion):
+	if flash_impacto != null:
+		flash_impacto.color.a = 0.34
+	destellar(panel_embestida, Color(1.6, 1.45, 0.75))
+	despertar(panel_embestida)
 
 func conectar_alimento(a):
 	if is_instance_valid(a) and not a.comido.is_connected(_al_comer):
@@ -288,6 +318,8 @@ func centrar(control):
 func _process(delta):
 	t += delta
 	reloj_aviso = maxf(reloj_aviso - delta, 0.0)
+	if flash_impacto != null and flash_impacto.color.a > 0.001:
+		flash_impacto.color.a = lerpf(flash_impacto.color.a, 0.0, 1.0 - exp(-16.0 * delta))
 	# El último medio segundo se desvanece y sube un poco.
 	aviso.modulate.a = clampf(reloj_aviso / 0.5, 0.0, 1.0)
 	aviso.visible = reloj_aviso > 0.0
@@ -635,9 +667,10 @@ func actualizar_sigilo():
 # "?" sobre quien te busca, "!" sobre quien te vio, "zZ" sobre el aturdido.
 func actualizar_marcas():
 	var hay_menu = raiz.modulate.a < 0.5
-	var textos = {-1: "zZ", 1: "?", 2: "!", 3: "!!"}
+	var textos = {-1: "ATURDIDO", 1: "?", 2: "!", 3: "!!"}
 	for h in get_tree().get_nodes_in_group("humanos"):
-		var nivel = nivel_alerta(h) if jugando() and not hay_menu else 0
+		var oculto_por_aviso = aviso_activo == h and aviso_e.visible
+		var nivel = nivel_alerta(h) if jugando() and not hay_menu and not oculto_por_aviso else 0
 		var marca = marcas.get(h)
 		var donde = a_pantalla(h.global_position + Vector3(0, 2.4, 0)) if nivel != 0 else null
 		if donde == null:
@@ -650,7 +683,9 @@ func actualizar_marcas():
 			marcas[h] = marca
 		marca.visible = true
 		marca.text = textos[nivel]
-		marca.modulate = COLOR_HUESO if nivel == -1 else (COLOR_AMBAR if nivel == 1 else COLOR_ROJO)
+		marca.add_theme_font_size_override("font_size", 19 if nivel == -1 else 44)
+		marca.size = Vector2(116, 36) if nivel == -1 else Vector2(64, 56)
+		marca.modulate = COLOR_ATURDIDO if nivel == -1 else (COLOR_AMBAR if nivel == 1 else COLOR_ROJO)
 		marca.position = donde - marca.size * 0.5
 		# Salta cuando sube la alerta.
 		if nivel > marca.get_meta("nivel", 0):
@@ -695,6 +730,7 @@ func actualizar_aviso_e(delta):
 			if obj == null and mordisco != null and mordisco.has_method("buscar"):
 				obj = mordisco.buscar()
 				es_humano = obj != null
+	aviso_activo = obj
 	var meta = 1.0 if obj != null else 0.0
 	aviso_e.modulate.a = aviso_e.modulate.a + (meta - aviso_e.modulate.a) * (1.0 - exp(-14.0 * delta))
 	aviso_e.visible = aviso_e.modulate.a > 0.02
@@ -705,24 +741,30 @@ func actualizar_aviso_e(delta):
 		aviso_de = obj
 		llenar_aviso_e(obj, es_humano)
 	anillo_e.valor = clampf(progreso, 0.0, 1.0)
+	if es_humano:
+		var cura = mordisco.curacion if "curacion" in mordisco else 35
+		var aturdido = "estado" in obj and obj.has_method("puede_verme") and obj.estado == obj.Estado.ATURDIDO
+		efecto_e.text = "+%d de vida · %s" % [cura, "aturdido" if aturdido else "no te ve"]
+	var combo = Controles.nombre_combo("interactuar")
 	if progreso > 0.0:
-		accion_e.text = "devorando…" if es_humano else "comiendo…"
+		accion_e.text = "comiendo…"
 	elif es_humano:
-		accion_e.text = "mantén %s · por la espalda" % Controles.nombre("interactuar")
+		accion_e.text = "mantén %s para comer" % combo
 	else:
 		var tiempo = obj.tiempo_comer if "tiempo_comer" in obj else interactuar.tiempo_necesario
-		accion_e.text = "mantén %s · %s s" % [Controles.nombre("interactuar"), String.num(tiempo, 1)]
+		accion_e.text = "mantén %s · %s s" % [combo, String.num(tiempo, 1)]
 	var alto = 2.6 if es_humano else 1.1
 	var donde = a_pantalla(obj.global_position + Vector3(0, alto, 0))
 	if donde != null:
+		aviso_e.reset_size()
 		colocar_aviso_e(donde)
 
 func llenar_aviso_e(obj, es_humano):
-	var color = COLOR_ROJO
+	var color = COLOR_COMIBLE
 	if es_humano:
-		nombre_e.text = "DEVORAR"
+		nombre_e.text = "COMER HUMANO"
 		var cura = mordisco.curacion if "curacion" in mordisco else 35
-		efecto_e.text = "+%d de vida · no te ve" % cura
+		efecto_e.text = "+%d de vida · aturdido" % cura
 		icono_e.texture = null
 	else:
 		color = obj.color if "color" in obj else COLOR_COMIDA
@@ -735,6 +777,11 @@ func llenar_aviso_e(obj, es_humano):
 			efecto += " · no te pudres %d s" % obj.pausa_descomposicion
 		efecto_e.text = efecto
 		icono_e.texture = obj.icono if "icono" in obj else null
+	var caja = aviso_e.get_theme_stylebox("panel").duplicate()
+	if caja is StyleBoxFlat:
+		caja.border_color = color if es_humano else Color(color, 0.65)
+		aviso_e.add_theme_stylebox_override("panel", caja)
+	nombre_e.add_theme_color_override("font_color", COLOR_COMIBLE if es_humano else COLOR_HUESO)
 	efecto_e.add_theme_color_override("font_color", color.lerp(COLOR_HUESO, 0.25))
 	anillo_e.color_lleno = color
 	anillo_e.mostrado = 0.0
@@ -834,6 +881,7 @@ func actualizar_mutaciones():
 		ficha.add_child(texto)
 		mutaciones.add_child(ficha)
 	despertar(mutaciones)
+	acomodar_minimapa()
 
 # "Estómago de hierro" -> "Estómago" en modo compacto.
 func nombre_corto(nombre):
@@ -864,6 +912,9 @@ func apartar(delta):
 	for barra in [barra_superior, barra_inferior]:
 		var alfa = 0.3 if tapa_al_zombi(barra, zombi) else 1.0
 		barra.modulate.a = lerpf(barra.modulate.a, alfa, mezcla)
+	if minimapa != null and is_instance_valid(minimapa):
+		var alfa_m = 0.3 if tapa_al_zombi(minimapa, zombi) else 1.0
+		minimapa.modulate.a = lerpf(minimapa.modulate.a, alfa_m, mezcla)
 
 func tapa_al_zombi(control, zombi):
 	return zombi != null and control.visible and control.get_rect().grow(24.0).has_point(zombi)
@@ -907,12 +958,22 @@ func acomodar():
 	for barra in [barra_superior, barra_inferior]:
 		barra.reset_size()
 	colocar_centro.call_deferred()
+	acomodar_minimapa.call_deferred()
+
+func acomodar_minimapa():
+	if minimapa == null or not is_instance_valid(minimapa):
+		return
+	var tam_hud = get_viewport().get_visible_rect().size / escala
+	var hay_mut = mutaciones != null and mutaciones.get_child_count() > 0
+	var margen_inf = 54.0 if hay_mut else MARGEN
+	var alto_arriba = barra_superior.position.y + barra_superior.size.y
+	var ancho_der = barra_inferior.size.x if barra_inferior.size.x > 0.0 else 444.0
+	minimapa.ajustar_tamano(tam_hud, compacto, margen_inf, alto_arriba, ancho_der)
 
 # Las teclas de los textos son las que eligió el jugador en el menú.
 func poner_teclas():
-	var tecla = Controles.nombre("embestir")
-	%TextoTecla.text = tecla.substr(0, 3) if compacto and tecla.length() > 4 else tecla
-	%Letra.text = Controles.nombre("interactuar")
+	%TextoTecla.text = Controles.nombre_corto("embestir") if compacto else Controles.nombre("embestir")
+	%Letra.text = Controles.nombre_corto("interactuar")
 
 # Los avisos grandes salen justo debajo de la barra de arriba.
 func colocar_centro():

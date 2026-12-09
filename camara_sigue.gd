@@ -19,6 +19,8 @@ extends Camera3D
 @export var fuerza_sacudida: float = 0.25 # metros que se corre la imagen como mucho
 
 var sacudida: float = 0.0
+var sacudida_duracion: float = 0.15
+var sacudida_fuerza: float = 0.25
 @export var cierre_amenaza: float = 0.18 # Parte del size que se cierra con amenaza 1
 @export var temblor_amenaza: float = 0.05 # Metros de temblor continuo con amenaza 1
 var size_base: float = 0.0
@@ -42,8 +44,12 @@ func _ready() -> void:
 		if salud != null:
 			salud.golpeado.connect(func(_d): sacudir())
 
-func sacudir() -> void:
-	sacudida = dura_sacudida
+func sacudir(duracion: float = -1.0, fuerza: float = -1.0) -> void:
+	var d: float = dura_sacudida if duracion <= 0.0 else duracion
+	var f: float = fuerza_sacudida if fuerza <= 0.0 else fuerza
+	sacudida_duracion = maxf(d, 0.01)
+	sacudida_fuerza = f if sacudida <= 0.0 else maxf(sacudida_fuerza, f)
+	sacudida = maxf(sacudida, sacudida_duracion)
 
 func _physics_process(delta: float) -> void:
 	if not objetivo:
@@ -83,7 +89,10 @@ func temblar(delta: float) -> void:
 		v_offset = 0.0
 		return
 	sacudida = maxf(sacudida - delta, 0.0)
-	var f: float = maxf(fuerza_sacudida * sacudida / dura_sacudida, continuo)
+	var f: float = maxf(sacudida_fuerza * sacudida / maxf(sacudida_duracion, 0.01), continuo)
+	if sacudida <= 0.0:
+		sacudida_fuerza = fuerza_sacudida
+		sacudida_duracion = dura_sacudida
 	h_offset = randf_range(-f, f)
 	v_offset = randf_range(-f, f)
 

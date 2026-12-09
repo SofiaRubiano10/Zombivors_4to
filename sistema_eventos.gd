@@ -6,6 +6,9 @@ extends Node
 # LuzEvento sale encima del zombi en el mismo cuadro que el hit flash y la sacudida;
 # al chocar la embestida (Embestida.choco) la cámara da una sacudida corta.
 
+const COLOR_DANO := Color(0.698, 0.133, 0.133)
+const COLOR_EMBESTIDA := Color(1.0, 0.9, 0.42)
+
 @export var luz_evento: OmniLight3D
 @export var pico_destello := 4.0
 @export var k_destello := 10.0
@@ -36,10 +39,15 @@ func conectar_jugador() -> void:
 	if embestida != null and embestida.has_signal("choco"):
 		embestida.choco.connect(_al_chocar)
 
-func _al_chocar(_posicion: Vector3) -> void:
+func _al_chocar(posicion: Vector3) -> void:
+	if luz_evento:
+		luz_evento.light_color = COLOR_EMBESTIDA
+		luz_evento.omni_range = 8.5
+		luz_evento.global_position = posicion + Vector3.UP * 1.4
+		luz_evento.light_energy = 7.8
 	var camara: Camera3D = get_viewport().get_camera_3d()
 	if camara != null and camara.has_method("sacudir"):
-		camara.sacudir()
+		camara.sacudir(0.28, 0.52)
 
 func _process(delta: float) -> void:
 	# Decaimiento exponencial del destello de daño (Nivel 2)
@@ -65,6 +73,8 @@ func _process(delta: float) -> void:
 
 func _on_evento(posicion: Vector3) -> void:
 	if luz_evento:
+		luz_evento.light_color = COLOR_DANO
+		luz_evento.omni_range = 5.0
 		luz_evento.global_position = posicion + Vector3.UP * 1.5
 		luz_evento.light_energy = pico_destello
 		print("Destello de evento en ", posicion.snappedf(0.01), " con pico = ", pico_destello)
