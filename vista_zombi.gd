@@ -15,9 +15,14 @@ var material: ShaderMaterial = null
 var rect: ColorRect = null
 var dolor = 0.0
 var herida = 0.0
+var pudricion = 0.0
 var salud = null
 
 func _ready():
+	# Copia el viewport (mundo 3D turbio de capa 0 + HUD nítido) antes de leer hint_screen_texture.
+	var copia = BackBufferCopy.new()
+	copia.copy_mode = BackBufferCopy.COPY_MODE_VIEWPORT
+	add_child(copia)
 	rect = ColorRect.new()
 	rect.set_anchors_preset(Control.PRESET_FULL_RECT)
 	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -40,13 +45,18 @@ func _process(delta):
 		return
 	dolor = maxf(dolor - delta * 2.5, 0.0)
 	var objetivo = 0.0
+	var obj_pudricion = 0.2
 	if salud != null:
-		objetivo = clampf(1.0 - float(salud.vida) / maxf(1.0, salud.vida_inicial) * 2.5, 0.0, 1.0)
+		var frac = clampf(float(salud.vida) / maxf(1.0, salud.vida_inicial), 0.0, 1.0)
+		obj_pudricion = 1.0 - frac
+		objetivo = clampf(1.0 - frac * 2.5, 0.0, 1.0)
 	herida = lerpf(herida, objetivo, 1.0 - exp(-3.0 * delta))
+	pudricion = lerpf(pudricion, obj_pudricion, 1.0 - exp(-3.0 * delta))
 	var tam = get_viewport().get_visible_rect().size
 	material.set_shader_parameter("tiempo", Time.get_ticks_msec() / 1000.0)
 	material.set_shader_parameter("amenaza", Pulso.amenaza)
 	material.set_shader_parameter("golpe", Pulso.golpe)
 	material.set_shader_parameter("herida", herida)
+	material.set_shader_parameter("pudricion", pudricion)
 	material.set_shader_parameter("dolor", dolor)
 	material.set_shader_parameter("aspecto", tam.x / maxf(tam.y, 1.0))

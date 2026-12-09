@@ -20,6 +20,7 @@ config/icon="res://ui/iconos/cerebro.png"
 Sonidos="*res://sonidos.gd"
 Controles="*res://controles.gd"
 Config="*res://config.gd"
+Musica="*res://musica.gd"
 
 [display]
 

@@ -7,10 +7,8 @@ extends Node3D
 #  - JUGAR: empieza una run nueva en el Piso 1 (el zombi muerde y se funde a negro).
 #  - SELECCIONAR PISO: tarjetas de los 5 pisos; se puede empezar en los ya
 #    alcanzados (el 1 siempre; los demás al pasar el anterior: Partida.piso_alcanzado).
-#  - CONTROLES: teclas o botones de mouse; cada uno se cambia haciendo clic y pulsando
-#    el nuevo (se guardan con el autoload Controles, controles.gd).
-#  - CONFIGURACIÓN: volumen general, pantalla completa y acceso a controles
-#    (se guarda con el autoload Config, config.gd).
+#  - CONFIGURACIÓN: volumen general, pantalla completa y edición de controles
+#    (se guarda con los autoloads Config y Controles).
 #  - SALIR: cierra el juego.
 # Se maneja con ratón, teclado (flechas, Enter, Escape) o mando.
 
@@ -200,7 +198,6 @@ func armar_interfaz():
 	pila.add_child(columna)
 	boton_menu(columna, "JUGAR", jugar.bind(1))
 	boton_menu(columna, "SELECCIONAR PISO", abrir_pisos)
-	boton_menu(columna, "CONTROLES", abrir_controles)
 	boton_menu(columna, "CONFIGURACIÓN", abrir_config)
 	if not OS.has_feature("web"):
 		boton_menu(columna, "SALIR", salir)
@@ -404,7 +401,7 @@ func armar_config():
 	tabla.add_child(etiqueta("Pantalla", NORMAL, 22, HUESO))
 	boton_pantalla = boton_opcion("VENTANA", alternar_pantalla)
 	tabla.add_child(boton_pantalla)
-	tabla.add_child(etiqueta("Teclas", NORMAL, 22, HUESO))
+	tabla.add_child(etiqueta("Controles", NORMAL, 22, HUESO))
 	tabla.add_child(boton_opcion("EDITAR CONTROLES", abrir_controles))
 	nota_config = etiqueta("Los ajustes se guardan automáticamente.", NORMAL, 18, HUESO)
 	nota_config.modulate.a = 0.7
@@ -599,6 +596,9 @@ func primer_boton(nodo):
 	return null
 
 func volver():
+	if panel_controles != null and panel_controles.visible:
+		abrir_config()
+		return
 	mostrar(columna)
 
 func abrir_pisos():
