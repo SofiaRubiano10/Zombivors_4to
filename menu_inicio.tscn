@@ -1,0 +1,227 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://menu_inicio.gd" id="1_menu"]
+[ext_resource type="PackedScene" path="res://personaje/modelo_zombi.tscn" id="2_zombi"]
+[ext_resource type="Script" path="res://mueble.gd" id="3_mueble"]
+[ext_resource type="Texture2D" path="res://texturas/alfombra.png" id="4_alfombra"]
+[ext_resource type="Texture2D" path="res://texturas/muro.png" id="5_muro"]
+[ext_resource type="Texture2D" path="res://texturas/sangre_charco.png" id="6_charco"]
+[ext_resource type="Texture2D" path="res://texturas/sangre_mano.png" id="7_mano"]
+[ext_resource type="PackedScene" path="res://muebles/desk.glb" id="8_desk"]
+[ext_resource type="PackedScene" path="res://muebles/computerScreen.glb" id="9_screen"]
+[ext_resource type="PackedScene" path="res://muebles/chairDesk.glb" id="10_chair"]
+[ext_resource type="PackedScene" path="res://decoracion/maquina_expendedora.glb" id="11_maquina"]
+[ext_resource type="PackedScene" path="res://decoracion/archivador.glb" id="12_archivador"]
+[ext_resource type="PackedScene" path="res://decoracion/planta_muerta.glb" id="13_planta"]
+[ext_resource type="PackedScene" path="res://decoracion/papeles.glb" id="14_papeles"]
+[ext_resource type="PackedScene" path="res://decoracion/letrero_salida.glb" id="15_letrero"]
+[ext_resource type="PackedScene" path="res://decoracion/cuadro_empleado.glb" id="16_cuadro"]
+[ext_resource type="PackedScene" path="res://decoracion/bolsa_cadaver.glb" id="17_bolsa"]
+
+[sub_resource type="Environment" id="Entorno"]
+background_mode = 1
+background_color = Color(0.015, 0.018, 0.022, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.28, 0.36, 0.34, 1)
+ambient_light_energy = 0.25
+tonemap_mode = 2
+tonemap_exposure = 1.1
+glow_enabled = true
+glow_intensity = 0.9
+glow_bloom = 0.06
+glow_hdr_threshold = 0.9
+fog_enabled = true
+fog_light_color = Color(0.05, 0.07, 0.065, 1)
+fog_density = 0.045
+adjustment_enabled = true
+adjustment_contrast = 1.15
+adjustment_saturation = 0.9
+
+[sub_resource type="StandardMaterial3D" id="Mat_suelo"]
+albedo_color = Color(0.24, 0.33, 0.33, 1)
+albedo_texture = ExtResource("4_alfombra")
+roughness = 0.9
+uv1_scale = Vector3(0.3, 0.3, 0.3)
+uv1_triplanar = true
+uv1_world_triplanar = true
+
+[sub_resource type="BoxMesh" id="Malla_suelo"]
+material = SubResource("Mat_suelo")
+size = Vector3(24, 0.2, 18)
+
+[sub_resource type="StandardMaterial3D" id="Mat_muro"]
+albedo_color = Color(0.45, 0.47, 0.4, 1)
+albedo_texture = ExtResource("5_muro")
+roughness = 0.9
+uv1_scale = Vector3(0.35, 0.385, 0.35)
+uv1_triplanar = true
+uv1_world_triplanar = true
+
+[sub_resource type="BoxMesh" id="Malla_muro_fondo"]
+material = SubResource("Mat_muro")
+size = Vector3(24, 3.2, 0.5)
+
+[sub_resource type="BoxMesh" id="Malla_muro_lado"]
+material = SubResource("Mat_muro")
+size = Vector3(0.5, 3.2, 18)
+
+[sub_resource type="StandardMaterial3D" id="Mat_tubo"]
+albedo_color = Color(0.1, 0.1, 0.11, 1)
+emission_enabled = true
+emission = Color(0.78, 0.9, 1, 1)
+emission_energy_multiplier = 2.5
+
+[sub_resource type="BoxMesh" id="Malla_tubo"]
+material = SubResource("Mat_tubo")
+size = Vector3(1.4, 0.06, 0.35)
+
+[sub_resource type="StandardMaterial3D" id="Mat_charco"]
+transparency = 1
+albedo_color = Color(0.29, 0.024, 0.024, 0.92)
+albedo_texture = ExtResource("6_charco")
+roughness = 0.25
+
+[sub_resource type="PlaneMesh" id="Malla_charco"]
+material = SubResource("Mat_charco")
+size = Vector2(2.4, 2.4)
+
+[sub_resource type="StandardMaterial3D" id="Mat_mano"]
+transparency = 1
+cull_mode = 2
+albedo_color = Color(0.29, 0.024, 0.024, 0.9)
+albedo_texture = ExtResource("7_mano")
+
+[sub_resource type="QuadMesh" id="Malla_mano"]
+material = SubResource("Mat_mano")
+size = Vector2(0.7, 0.7)
+
+[node name="MenuInicio" type="Node3D"]
+script = ExtResource("1_menu")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Entorno")
+
+[node name="Camera3D" type="Camera3D" parent="."]
+transform = Transform3D(0.9874, -0.0231, 0.1563, 0.0000, 0.9892, 0.1465, -0.1580, -0.1447, 0.9768, 0.30, 1.90, 4.60)
+fov = 50.0
+
+[node name="Suelo" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.1, 0)
+mesh = SubResource("Malla_suelo")
+
+[node name="MuroFondo" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.6, -3.2)
+mesh = SubResource("Malla_muro_fondo")
+
+[node name="MuroLado" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.6, 1.6, 0)
+mesh = SubResource("Malla_muro_lado")
+
+[node name="Tubo" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.1, 3.0, 0.6)
+cast_shadow = 0
+mesh = SubResource("Malla_tubo")
+
+[node name="LuzTubo" type="SpotLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 1.1, 2.95, 0.6)
+light_color = Color(0.78, 0.9, 1, 1)
+light_energy = 9.0
+shadow_enabled = true
+spot_range = 6.0
+spot_angle = 55.0
+spot_angle_attenuation = 0.7
+
+[node name="LuzRoja" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.8, 1.5, -0.2)
+light_color = Color(0.85, 0.08, 0.06, 1)
+light_energy = 2.2
+omni_range = 4.0
+
+[node name="LuzMaquina" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.3, 1.2, -1.8)
+light_color = Color(0.6, 0.95, 0.85, 1)
+light_energy = 1.2
+omni_range = 3.0
+
+[node name="Zombi" parent="." instance=ExtResource("2_zombi")]
+transform = Transform3D(0.5602, 0, -0.1501, 0, 0.58, 0, 0.1501, 0, 0.5602, 1.15, 0, 0.8)
+
+[node name="Charco" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.95, 0.01, 1.15)
+cast_shadow = 0
+mesh = SubResource("Malla_charco")
+
+[node name="Mano" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.4, 1.3, -2.93)
+cast_shadow = 0
+mesh = SubResource("Malla_mano")
+
+[node name="Escritorio" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.4, 0, -2.4)
+script = ExtResource("3_mueble")
+modelo = ExtResource("8_desk")
+
+[node name="Pantalla" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.4, 0.76, -2.6)
+script = ExtResource("3_mueble")
+modelo = ExtResource("9_screen")
+solido = false
+
+[node name="SillaVolcada" type="Node3D" parent="."]
+transform = Transform3D(0, -0.866, 0.5, 1, 0, 0, 0, 0.5, 0.866, -0.6, 0.3, -1.2)
+script = ExtResource("3_mueble")
+modelo = ExtResource("10_chair")
+solido = false
+
+[node name="Maquina" type="Node3D" parent="."]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 3.85, 0, -2.0)
+script = ExtResource("3_mueble")
+modelo = ExtResource("11_maquina")
+escala = 1.0
+repintar = false
+
+[node name="Archivador" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.3, 0, -2.6)
+script = ExtResource("3_mueble")
+modelo = ExtResource("12_archivador")
+escala = 1.0
+repintar = false
+
+[node name="Planta" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.0, 0, -2.4)
+script = ExtResource("3_mueble")
+modelo = ExtResource("13_planta")
+escala = 1.0
+repintar = false
+
+[node name="Papeles" type="Node3D" parent="."]
+transform = Transform3D(0.8, 0, 0.6, 0, 1, 0, -0.6, 0, 0.8, -0.2, 0.011, 2.6)
+script = ExtResource("3_mueble")
+modelo = ExtResource("14_papeles")
+escala = 1.0
+solido = false
+repintar = false
+
+[node name="Letrero" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.6, 2.5, -2.88)
+script = ExtResource("3_mueble")
+modelo = ExtResource("15_letrero")
+escala = 1.0
+solido = false
+repintar = false
+
+[node name="Cuadro" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.6, 1.3, -2.9)
+script = ExtResource("3_mueble")
+modelo = ExtResource("16_cuadro")
+escala = 1.0
+solido = false
+repintar = false
+
+[node name="Bolsa" type="Node3D" parent="."]
+transform = Transform3D(0.94, 0, 0.34, 0, 1, 0, -0.34, 0, 0.94, 2.7, 0, -0.9)
+script = ExtResource("3_mueble")
+modelo = ExtResource("17_bolsa")
+escala = 1.0
+solido = false
+repintar = false

@@ -1,0 +1,9 @@
+Personajes (zombi.glb, oficinista.glb, guardia.glb, cazador.glb)
+
+Base: "Ultimate Animated Character Pack" de Quaternius (Nov 2019)
+https://opengameart.org/content/animated-characters-pack
+Licencia: CC0 1.0 (dominio público) - https://creativecommons.org/publicdomain/zero/1.0/
+
+Modificados en Blender con herramientas/personajes_blender.py: colores, accesorios
+(corbata, gafete, gafas, boca, pistola, visor, chaleco, linterna, bastón) y
+animaciones propias (caminar encorvado, comer agachado, mirar nervioso, escanear).

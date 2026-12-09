@@ -1,0 +1,8 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://personaje/guardia.glb" id="1_modelo"]
+[ext_resource type="Script" path="res://personaje/modelo_animado.gd" id="2_animado"]
+
+[node name="Modelo" instance=ExtResource("1_modelo")]
+transform = Transform3D(-0.58, 0, 0, 0, 0.58, 0, 0, 0, -0.58, 0, 0, 0)
+script = ExtResource("2_animado")
